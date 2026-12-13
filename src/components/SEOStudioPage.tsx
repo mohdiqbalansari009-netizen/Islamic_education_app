@@ -24,6 +24,7 @@ import {
   UILanguage,
   VideoFormat,
 } from '../types';
+import { postApiJson } from '../utils/apiClient';
 import { copyText, getWhatsAppShareUrl, shareContent } from '../utils/studioShare';
 
 interface SEOStudioPageProps {
@@ -91,28 +92,21 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
     setSavedFlag(false);
 
     try {
-      const res = await fetch('/api/seo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await postApiJson<SEOResult>(
+        '/api/seo',
+        {
           topic: topic.trim(),
           format,
           outputLang,
           niche,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to generate SEO metadata.');
+        },
+        uiLang
+      );
+      if (!response.ok) {
+        setError(response.error);
         return;
       }
-      setResult(data as SEOResult);
-    } catch {
-      setError(
-        uiLang === 'hi'
-          ? 'नेटवर्क त्रुटि। कृपया इंटरनेट कनेक्शन जाँचें और पुनः प्रयास करें।'
-          : 'Network error. Check your internet connection and try again.'
-      );
+      setResult(response.data);
     } finally {
       setLoading(false);
     }
@@ -373,6 +367,13 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
       {/* Results View */}
       {!loading && result && (
         <div className="space-y-6">
+          {result.demoMode && result.demoNotice && (
+            <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/35 bg-[#17140D] p-4 text-xs leading-relaxed text-[#E8CC75]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+              <span>{result.demoNotice}</span>
+            </div>
+          )}
+
           {/* Action Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121216] px-5 py-4">
             <div className="text-xs text-[#A1A1AA] font-mono-num">

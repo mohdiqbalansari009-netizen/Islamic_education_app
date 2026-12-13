@@ -23,6 +23,7 @@ import {
   StudioPrefill,
   UILanguage,
 } from '../types';
+import { postApiJson } from '../utils/apiClient';
 import { copyText, getWhatsAppShareUrl } from '../utils/studioShare';
 
 interface ChannelGrowthPageProps {
@@ -61,28 +62,21 @@ export const ChannelGrowthPage: React.FC<ChannelGrowthPageProps> = ({
     setSavedFlag(false);
 
     try {
-      const res = await fetch('/api/growth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await postApiJson<GrowthResponse>(
+        '/api/growth',
+        {
           channelUrl: channelUrl.trim(),
           niche: niche.trim(),
           uploadFrequency: uploadFrequency.trim(),
           uiLang,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || 'Failed to analyze channel.');
+        },
+        uiLang
+      );
+      if (!response.ok) {
+        setError(response.error);
         return;
       }
-      setData(json as GrowthResponse);
-    } catch {
-      setError(
-        uiLang === 'hi'
-          ? 'नेटवर्क त्रुटि। कृपया इंटरनेट कनेक्शन जाँचें।'
-          : 'Network error. Please check your connection and try again.'
-      );
+      setData(response.data);
     } finally {
       setLoading(false);
     }
@@ -303,6 +297,13 @@ export const ChannelGrowthPage: React.FC<ChannelGrowthPageProps> = ({
       {/* Analysis Output */}
       {!loading && data && (
         <div className="space-y-6">
+          {data.demoMode && data.demoNotice && (
+            <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/35 bg-[#17140D] p-4 text-xs leading-relaxed text-[#E8CC75]">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+              <span>{data.demoNotice}</span>
+            </div>
+          )}
+
           {/* Transparent Official Data Status Notice */}
           <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/30 bg-[#17140D] p-4 text-xs text-[#E8CC75]">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />

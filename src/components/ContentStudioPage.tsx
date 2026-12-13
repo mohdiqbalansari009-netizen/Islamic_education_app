@@ -28,6 +28,7 @@ import {
   UILanguage,
   VideoFormat,
 } from '../types';
+import { postApiJson } from '../utils/apiClient';
 import { copyText, getWhatsAppShareUrl } from '../utils/studioShare';
 import { ThumbnailCanvasGenerator } from './ThumbnailCanvasGenerator';
 
@@ -95,29 +96,22 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
     setSavedFlag(false);
 
     try {
-      const res = await fetch('/api/content', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await postApiJson<ContentResult>(
+        '/api/content',
+        {
           mode,
           topic: topic.trim(),
           format,
           outputLang,
           tone,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to generate content.');
+        },
+        uiLang
+      );
+      if (!response.ok) {
+        setError(response.error);
         return;
       }
-      setResult(data as ContentResult);
-    } catch {
-      setError(
-        uiLang === 'hi'
-          ? 'नेटवर्क त्रुटि। आप अभी भी नीचे HD थंबनेल कैनवास का उपयोग ऑफ़लाइन कर सकते हैं।'
-          : 'Network error. You can still use the HD Thumbnail Canvas below offline.'
-      );
+      setResult(response.data);
     } finally {
       setLoading(false);
     }
@@ -391,6 +385,13 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       {/* AI Generated Output */}
       {!loading && result && (
         <div className="space-y-6">
+          {result.demoMode && result.demoNotice && (
+            <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/35 bg-[#17140D] p-4 text-xs leading-relaxed text-[#E8CC75]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+              <span>{result.demoNotice}</span>
+            </div>
+          )}
+
           {/* Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121216] px-5 py-4">
             <h2

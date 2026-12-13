@@ -42,6 +42,8 @@ export interface IslamicToolResult {
   transliterationGuide: string;
   practicalTips: string[];
   whatsappShareText: string;
+  demoMode?: boolean;
+  demoNotice?: string;
 }
 
 export type ContentToolMode =
@@ -62,6 +64,8 @@ export interface SEOResult {
   hashtags: string[];
   tags: string[];
   seoTips: string[];
+  demoMode?: boolean;
+  demoNotice?: string;
 }
 
 export interface ScenePromptItem {
@@ -88,6 +92,8 @@ export interface ContentResult {
   thumbnailConcept: ThumbnailConcept;
   editingTips: string[];
   sourceNote: string;
+  demoMode?: boolean;
+  demoNotice?: string;
 }
 
 export interface PublicYouTubeVideo {
@@ -135,6 +141,8 @@ export interface GrowthResponse {
   channelData: RealPublicChannelData;
   parsedUrl: string;
   strategy: GrowthStrategy;
+  demoMode?: boolean;
+  demoNotice?: string;
 }
 
 export interface SavedProject {

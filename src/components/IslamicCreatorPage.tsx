@@ -31,6 +31,7 @@ import {
   UILanguage,
   VideoFormat,
 } from '../types';
+import { postApiJson } from '../utils/apiClient';
 import { copyText, shareContent } from '../utils/studioShare';
 import { IslamicThumbnailCanvas } from './IslamicThumbnailCanvas';
 
@@ -215,13 +216,14 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
     setSavedNotice(false);
 
     try {
-      const response = await fetch('/api/islamic', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const response = await postApiJson<IslamicToolResult>(
+        '/api/islamic',
+        {
           toolId: activeToolId,
           input: inputText.trim(),
-          format: activeTool.supportsFormatToggle ? format : activeTool.defaultFormat,
+          format: activeTool.supportsFormatToggle
+            ? format
+            : activeTool.defaultFormat,
           outputLang:
             activeToolId === 'hi_ur_converter'
               ? conversionDirection === 'hi_to_ur'
@@ -230,21 +232,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               : outputLang,
           subOption,
           conversionDirection,
-        }),
-      });
+        },
+        uiLang
+      );
 
-      const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to generate Islamic Creator output.');
+        setError(response.error);
+        return;
       }
 
-      setResult(data as IslamicToolResult);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Network error while generating Islamic content. Please try again.'
-      );
+      setResult(response.data);
     } finally {
       setLoading(false);
     }
@@ -707,6 +704,13 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
         {/* Populated Structured Results */}
         {!loading && result && (
           <div className="mt-7 space-y-6 border-t border-[#D4AF37]/25 pt-6">
+            {result.demoMode && result.demoNotice && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#D4AF37]/35 bg-[#04140E] p-4 text-xs leading-relaxed text-[#F3D88B]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+                <span>{result.demoNotice}</span>
+              </div>
+            )}
+
             {/* Result Header + Copy / Share / Save Actions */}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
