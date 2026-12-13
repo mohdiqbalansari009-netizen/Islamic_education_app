@@ -21,18 +21,18 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'ISLAMIC HISTORY AI',
-          short_name: 'IslamicHist',
+          name: 'SUPER YOUTUBE STUDIO',
+          short_name: 'SuperYT',
           description:
-            'Authentic Islamic History, Seerat-un-Nabi ﷺ & Sahih Bukhari educational app in Hindi and Urdu with offline reading.',
-          theme_color: '#051B16',
-          background_color: '#051B16',
+            'AI-powered YouTube Creator Portal for SEO titles, descriptions, tags, scripts, Islamic stories, HD thumbnails, and channel growth planning.',
+          theme_color: '#09090B',
+          background_color: '#09090B',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
-          lang: 'hi',
-          categories: ['education', 'books', 'reference'],
+          lang: 'en',
+          categories: ['productivity', 'utilities', 'entertainment'],
           icons: [
             {
               src: '/pwa-192x192.png',

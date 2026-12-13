@@ -1,115 +1,156 @@
-export type Language = 'hi' | 'ur';
+export type UILanguage = 'en' | 'hi';
+export type OutputLanguage = 'en' | 'hi' | 'ur' | 'hinglish';
+export type VideoFormat = 'shorts' | 'long';
+export type StudioPage = 'home' | 'seo' | 'content' | 'growth' | 'islamic';
 
-export interface BilingualText {
-  hi: string;
-  ur: string;
+export type IslamicToolId =
+  | 'quran_seo'
+  | 'sahih_hadith'
+  | 'islamic_history'
+  | 'seerat_studio'
+  | 'naat_seo'
+  | 'jummah_special'
+  | 'islamic_shorts'
+  | 'islamic_thumbnail'
+  | 'hi_ur_converter'
+  | 'islamic_titles';
+
+export type ConversionDirection = 'hi_to_ur' | 'ur_to_hi';
+
+export interface IslamicReferenceItem {
+  sourceType: 'Quran' | 'Sahih al-Bukhari' | 'Sahih Muslim' | 'Other Hadith Collection' | 'Classical Seerah / History' | 'Verification Required';
+  citation: string;
+  authenticityLabel: string;
+  notes: string;
 }
 
-export type SourceKind =
-  | 'sahih_bukhari'
-  | 'quran'
-  | 'sahih_muslim'
-  | 'classical_sirah';
-
-export interface SourceCitation {
-  kind: SourceKind;
-  label: BilingualText;
-  reference: string;
-  note?: BilingualText;
+export interface IslamicToolResult {
+  toolId: IslamicToolId;
+  headline: string;
+  primaryContent: string;
+  arabicNote: string;
+  titles: SEOTitleItem[];
+  description: string;
+  hashtags: string[];
+  tags: string[];
+  references: IslamicReferenceItem[];
+  sourceClassification: string;
+  unverifiedWarning: string;
+  scenePrompts: ScenePromptItem[];
+  thumbnailTexts: string[];
+  thumbnailConcept: ThumbnailConcept;
+  transliterationGuide: string;
+  practicalTips: string[];
+  whatsappShareText: string;
 }
 
-export type LessonCategory =
-  | 'seerah'
-  | 'history'
-  | 'battles'
-  | 'personalities';
+export type ContentToolMode =
+  | 'script'
+  | 'islamic_story'
+  | 'islamic_ideas'
+  | 'scene_prompts'
+  | 'thumbnail_kit';
 
-export interface LessonSectionBlock {
-  heading: BilingualText;
-  body: BilingualText;
-  arabicQuote?: string;
-  arabicQuoteSource?: string;
+export interface SEOTitleItem {
+  title: string;
+  angle: string;
 }
 
-export interface Lesson {
+export interface SEOResult {
+  titles: SEOTitleItem[];
+  description: string;
+  hashtags: string[];
+  tags: string[];
+  seoTips: string[];
+}
+
+export interface ScenePromptItem {
+  timestamp: string;
+  visualPrompt: string;
+  cameraCue: string;
+  audioCue: string;
+}
+
+export interface ThumbnailConcept {
+  primaryText: string;
+  secondaryText: string;
+  badgeText: string;
+  suggestedPalette: 'crimson' | 'gold' | 'islamic' | 'studio';
+  artDirection: string;
+}
+
+export interface ContentResult {
+  headline: string;
+  hook: string;
+  mainContent: string;
+  scenePrompts: ScenePromptItem[];
+  thumbnailTexts: string[];
+  thumbnailConcept: ThumbnailConcept;
+  editingTips: string[];
+  sourceNote: string;
+}
+
+export interface PublicYouTubeVideo {
+  title: string;
+  publishedAt: string;
+  viewCount: number;
+  likeCount: number;
+  commentCount: number;
+}
+
+export interface RealPublicChannelData {
+  dataSource: 'youtube_data_api_v3' | 'public_oembed' | 'url_strategy_only';
+  channelTitle?: string;
+  channelHandle?: string;
+  description?: string;
+  subscriberCount?: number | null;
+  viewCount?: number | null;
+  videoCount?: number | null;
+  publishedAt?: string;
+  recentVideos: PublicYouTubeVideo[];
+  oEmbedVideoTitle?: string;
+  apiNotice: string;
+}
+
+export interface GrowthStrategy {
+  channelSummary: string;
+  performanceReview: string;
+  newVideoIdeas: {
+    title: string;
+    format: string;
+    hook: string;
+    whyItWorks: string;
+  }[];
+  competitorAnalysis: string[];
+  growthRecommendations: string[];
+  uploadPlan: {
+    day: string;
+    format: string;
+    topicAngle: string;
+    focus: string;
+  }[];
+}
+
+export interface GrowthResponse {
+  channelData: RealPublicChannelData;
+  parsedUrl: string;
+  strategy: GrowthStrategy;
+}
+
+export interface SavedProject {
   id: string;
-  category: LessonCategory;
-  order: number;
-  title: BilingualText;
-  subtitle: BilingualText;
-  era: BilingualText;
-  hijriDate?: BilingualText;
-  readMinutes: number;
-  summary: BilingualText;
-  sections: LessonSectionBlock[];
-  keyTakeaways: BilingualText[];
-  sources: SourceCitation[];
-  disputedNote?: BilingualText;
-  image?: string;
-  searchKeywords: string[];
+  type: 'seo' | 'content' | 'growth' | 'islamic';
+  title: string;
+  format: VideoFormat | 'channel';
+  outputLang?: OutputLanguage;
+  summary: string;
+  fullText: string;
+  createdAt: string;
 }
 
-export interface HadithEntry {
-  id: string;
-  hadithNumber: number;
-  edition: string;
-  bookName: BilingualText;
-  bookArabic: string;
-  chapterName: BilingualText;
-  narrator: BilingualText;
-  arabicText: string;
-  translation: BilingualText;
-  historicalContext: BilingualText;
-  topic: BilingualText;
-  verifiedPrimary: true;
-  searchKeywords: string[];
-}
-
-export interface TimelineEvent {
-  id: string;
-  order: number;
-  hijriYear: BilingualText;
-  gregorianYear: string;
-  dateStatus: 'verified' | 'scholarly_variation';
-  title: BilingualText;
-  summary: BilingualText;
-  background: BilingualText;
-  sourceKind: SourceKind;
-  reference: string;
-  variationNote?: BilingualText;
-  linkedLessonId?: string;
-}
-
-export interface QuizQuestion {
-  id: string;
-  category: 'seerah' | 'bukhari' | 'battles' | 'personalities';
-  question: BilingualText;
-  options: BilingualText[];
-  correctIndex: number;
-  explanation: BilingualText;
-  reference: string;
-  sourceKind: SourceKind;
-}
-
-export type AppTab =
-  | 'home'
-  | 'seerah'
-  | 'bukhari'
-  | 'history'
-  | 'battles'
-  | 'personalities'
-  | 'timeline'
-  | 'quiz'
-  | 'saved'
-  | 'assistant';
-
-export interface UserProgress {
-  completedLessonIds: string[];
-  studiedHadithIds: string[];
-  bookmarkedLessonIds: string[];
-  bookmarkedHadithIds: string[];
-  offlineLessonIds: string[];
-  quizScores: Record<string, { score: number; total: number; date: string }>;
-  dailyNotificationEnabled: boolean;
-  notificationTime: string;
+export interface StudioPrefill {
+  topic?: string;
+  format?: VideoFormat;
+  contentMode?: ContentToolMode;
+  islamicTool?: IslamicToolId;
 }
