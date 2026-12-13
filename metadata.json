@@ -1,0 +1,6 @@
+{
+  "name": "ISLAMIC HISTORY AI",
+  "description": "Authentic Islamic History & Sahih Bukhari educational PWA in Hindi and Urdu with verified references, Seerat-un-Nabi, Islamic timeline, quizzes, audio reading, and offline support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

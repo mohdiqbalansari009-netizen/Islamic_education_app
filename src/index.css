@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --emerald-deep: #051B16;
+    --emerald-surface: #0A2620;
+    --emerald-elevated: #0F332B;
+    --gold-primary: #D4AF37;
+    --gold-soft: #E8CC75;
+    --ivory-primary: #F4EFE2;
+    --ivory-muted: #A9BDB5;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: #051B16;
+    color: #F4EFE2;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Cinzel', 'Amiri', Georgia, serif;
+}
+
+.font-arabic {
+  font-family: 'Amiri', 'Times New Roman', serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+.font-hindi {
+  font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-urdu {
+  font-family: 'Noto Nastaliq Urdu', 'Amiri', serif;
+  line-height: 2.15;
+}
+
+.urdu-body {
+  font-family: 'Noto Nastaliq Urdu', 'Amiri', serif;
+  line-height: 2.25;
+}
+
+.urdu-heading {
+  font-family: 'Noto Nastaliq Urdu', 'Amiri', serif;
+  line-height: 1.9;
+}
+
+.islamic-geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.06' stroke-width='1'%3E%3Cpath d='M36 6L44 28L66 36L44 44L36 66L28 44L6 36L28 28Z'/%3E%3Crect x='18' y='18' width='36' height='36' transform='rotate(45 36 36)'/%3E%3Ccircle cx='36' cy='36' r='6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #051B16;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.25);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
