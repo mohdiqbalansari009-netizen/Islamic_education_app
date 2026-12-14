@@ -298,18 +298,33 @@ export const HomeDashboardPage: React.FC<HomeDashboardPageProps> = ({
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4AF37]/20 pt-4">
-              <button
-                type="button"
-                onClick={() => onNavigate('islamic')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#059669] px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-[#10B981] whitespace-nowrap cursor-pointer"
-              >
-                <span>
-                  {uiLang === 'hi'
-                    ? 'इस्लामिक क्रिएटर मोड खोलें (सभी 10 टूल्स)'
-                    : 'Open Islamic Creator Mode (All 10 Tools)'}
-                </span>
-                <ArrowRight className="h-4 w-4 text-[#F3D88B]" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('islamic', { islamicTool: 'islamic_shorts' })}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-[#04140E] transition-colors hover:bg-[#E8CC75] whitespace-nowrap cursor-pointer"
+                >
+                  <Film className="h-4 w-4" />
+                  <span>
+                    {uiLang === 'hi'
+                      ? 'एनिमेटेड स्टोरी मोड (4–30 सीन)'
+                      : 'Animated Story Mode (4–30 Scenes)'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('islamic')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#059669] px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-colors hover:bg-[#10B981] whitespace-nowrap cursor-pointer"
+                >
+                  <span>
+                    {uiLang === 'hi'
+                      ? 'सभी 10 इस्लामिक टूल्स'
+                      : 'All 10 Islamic Tools'}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-[#F3D88B]" />
+                </button>
+              </div>
 
               <div className="flex items-center gap-1.5 text-[11px] text-[#9CC0B0]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#D4AF37] shrink-0" />

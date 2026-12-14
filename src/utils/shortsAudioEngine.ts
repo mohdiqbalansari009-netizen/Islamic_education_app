@@ -5,7 +5,7 @@ import {
   OutputLanguage,
   ShortsVoiceClip,
 } from '../types';
-import { SCENE_DURATION_SEC, TOTAL_SHORTS_DURATION_SEC } from './shortsCanvasRenderer';
+import { getStoryDurationSec, SCENE_DURATION_SEC } from './shortsCanvasRenderer';
 
 export type DecodedVoiceMap = Record<number, AudioBuffer>;
 
@@ -24,7 +24,8 @@ export async function decodeVoiceClips(
 ): Promise<DecodedVoiceMap> {
   if (clips.length === 0 || typeof window === 'undefined') return {};
   const AudioCtx =
-    window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return {};
 
   const tempCtx = new AudioCtx();
@@ -51,7 +52,8 @@ export async function decodeVoiceClips(
 
 /**
  * Schedules procedural, copyright-free Islamic-safe atmospheric soundtrack onto any
- * BaseAudioContext (works identically for live AudioContext and OfflineAudioContext MP4 export!).
+ * BaseAudioContext (works identically for live AudioContext and OfflineAudioContext MP4 export
+ * across any duration from 20s up to 150s!).
  */
 function scheduleAmbientMusic(
   ctx: BaseAudioContext,
@@ -66,17 +68,19 @@ function scheduleAmbientMusic(
   master.gain.setValueAtTime(0.0001, baseTime);
   master.gain.exponentialRampToValueAtTime(Math.max(0.001, gainLevel), baseTime + 0.6);
   const endTime = baseTime + durationSec;
-  master.gain.setValueAtTime(Math.max(0.001, gainLevel), Math.max(baseTime + 0.65, endTime - 0.8));
+  master.gain.setValueAtTime(
+    Math.max(0.001, gainLevel),
+    Math.max(baseTime + 0.65, endTime - 0.8)
+  );
   master.gain.exponentialRampToValueAtTime(0.0001, endTime);
   master.connect(destination);
 
-  // Warm Hijaz/D-minor harmonic drone pad (soft & serene, leaves full vocal clarity)
   const padFreqs =
     mood === 'desert_oud'
-      ? [146.83, 220.0, 293.66] // D3, A3, D4
+      ? [146.83, 220.0, 293.66]
       : mood === 'epic_percussion'
-        ? [110.0, 164.81, 220.0] // A2, E3, A3
-        : [130.81, 196.0, 261.63]; // C3, G3, C4
+        ? [110.0, 164.81, 220.0]
+        : [130.81, 196.0, 261.63];
 
   const padFilter = ctx.createBiquadFilter();
   padFilter.type = 'lowpass';
@@ -95,7 +99,6 @@ function scheduleAmbientMusic(
     osc.stop(endTime + 0.05);
   }
 
-  // Gentle modal plucked notes (Hijaz / pentatonic reflection every 1.25s)
   const scale =
     mood === 'desert_oud'
       ? [293.66, 311.13, 369.99, 392.0, 440.0, 392.0, 369.99, 293.66]
@@ -134,7 +137,6 @@ function scheduleAmbientMusic(
     osc.stop(when + 1.2);
   }
 
-  // Soft frame-drum (Daf) rhythmic pulse for epic_percussion mood
   if (mood === 'epic_percussion') {
     const beatSec = 1.0;
     const firstBeat = Math.floor(startOffsetSec / beatSec);
@@ -159,9 +161,6 @@ function scheduleAmbientMusic(
   }
 }
 
-/**
- * Synthesizes subtle cinematic sound effects at scene boundaries.
- */
 function scheduleSceneSfx(
   ctx: BaseAudioContext,
   destination: AudioNode,
@@ -199,7 +198,6 @@ function scheduleSceneSfx(
     osc.start(when);
     osc.stop(when + 0.5);
   } else {
-    // whoosh or page_turn: softly filtered white-noise sweep
     const len = Math.floor(ctx.sampleRate * 0.35);
     const noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -240,7 +238,6 @@ function scheduleSceneVoiceBuffer(
   const src = ctx.createBufferSource();
   src.buffer = buffer;
 
-  // Gently adjust playbackRate if clip exceeds 4.85s so narration never bleeds into the next 5s scene
   const playbackRate =
     buffer.duration > 4.85 ? Math.min(1.28, buffer.duration / 4.78) : 1.0;
   src.playbackRate.setValueAtTime(playbackRate, when);
@@ -299,15 +296,18 @@ export function stopDemoSpeech() {
 }
 
 /**
- * Live interactive audio controller synced to the Video Player timeline.
+ * Live interactive audio controller synced to the Animated Story Player timeline
+ * across 4 to 30 scenes (supports seamless hybrid AI WAV + Demo Speech per scene!).
  */
 export class LiveShortsAudioController {
   private ctx: AudioContext | null = null;
-  private lastSpokenScene = -1;
+  private lastSceneIdx = -1;
+  private scheduledWavScenes = new Set<number>();
 
   stop() {
     stopDemoSpeech();
-    this.lastSpokenScene = -1;
+    this.lastSceneIdx = -1;
+    this.scheduledWavScenes.clear();
     if (this.ctx) {
       const old = this.ctx;
       this.ctx = null;
@@ -322,21 +322,14 @@ export class LiveShortsAudioController {
     musicEnabled: boolean;
     sfxEnabled: boolean;
     voiceEnabled: boolean;
-    isDemoVoice: boolean;
   }) {
     this.stop();
 
-    const {
-      story,
-      voiceBuffers,
-      startTimeSec,
-      musicEnabled,
-      sfxEnabled,
-      voiceEnabled,
-      isDemoVoice,
-    } = params;
+    const { story, voiceBuffers, startTimeSec, musicEnabled, sfxEnabled, voiceEnabled } =
+      params;
 
-    const remaining = Math.max(0.05, TOTAL_SHORTS_DURATION_SEC - startTimeSec);
+    const totalDuration = getStoryDurationSec(story);
+    const remaining = Math.max(0.05, totalDuration - startTimeSec);
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -363,15 +356,14 @@ export class LiveShortsAudioController {
         const sceneEnd = sceneStart + SCENE_DURATION_SEC;
         if (sceneEnd <= startTimeSec) return;
 
-        // SFX at scene start (if starting at or before this scene)
         if (sfxEnabled && sceneStart >= startTimeSec - 0.05) {
           const sfxWhen = now + Math.max(0, sceneStart - startTimeSec);
           scheduleSceneSfx(ctx, ctx.destination, scene.sfxCue, sfxWhen, 0.42);
         }
 
-        // AI WAV Voice narration synced to exact 5s window
         const wavBuf = voiceBuffers[scene.sceneNumber];
         if (voiceEnabled && wavBuf) {
+          this.scheduledWavScenes.add(scene.sceneNumber);
           const offsetInScene = Math.max(0, startTimeSec - sceneStart);
           const voiceWhen = now + Math.max(0, sceneStart - startTimeSec);
           const maxDur = SCENE_DURATION_SEC - offsetInScene - 0.08;
@@ -388,41 +380,64 @@ export class LiveShortsAudioController {
       });
     }
 
-    // In Demo Voice Mode, trigger device SpeechSynthesis for the active scene
-    if (voiceEnabled && isDemoVoice) {
-      const currentSceneIdx = Math.min(3, Math.floor(startTimeSec / SCENE_DURATION_SEC));
+    const totalScenes = story.scenes.length;
+    if (voiceEnabled && totalScenes > 0) {
+      const currentSceneIdx = Math.min(
+        totalScenes - 1,
+        Math.floor(startTimeSec / SCENE_DURATION_SEC)
+      );
       const scene = story.scenes[currentSceneIdx];
-      if (scene) {
-        this.lastSpokenScene = currentSceneIdx;
+      this.lastSceneIdx = currentSceneIdx;
+      if (scene && !this.scheduledWavScenes.has(scene.sceneNumber)) {
         speakDemoVoice(scene.narration, story.language);
       }
     }
   }
 
   /**
-   * Called during animation frame ticks when in Demo Voice Mode so each new 5s scene speaks cleanly.
+   * Called on animation ticks: if a scene boundary is crossed and a newly arrived AI WAV
+   * wasn't scheduled when playback began, play it right on time; otherwise use Demo speech!
    */
-  syncDemoSpeechOnTick(
+  syncVoiceOnTick(
     story: AnimatedShortStory,
     timeSec: number,
     voiceEnabled: boolean,
-    isDemoVoice: boolean
+    voiceBuffers: DecodedVoiceMap
   ) {
-    if (!voiceEnabled || !isDemoVoice) return;
-    const sceneIdx = Math.min(3, Math.floor(timeSec / SCENE_DURATION_SEC));
-    if (sceneIdx !== this.lastSpokenScene) {
-      this.lastSpokenScene = sceneIdx;
-      const scene = story.scenes[sceneIdx];
-      if (scene) {
-        speakDemoVoice(scene.narration, story.language);
-      }
+    if (!voiceEnabled || story.scenes.length === 0) return;
+    const sceneIdx = Math.min(
+      story.scenes.length - 1,
+      Math.floor(timeSec / SCENE_DURATION_SEC)
+    );
+    if (sceneIdx === this.lastSceneIdx) return;
+    this.lastSceneIdx = sceneIdx;
+
+    const scene = story.scenes[sceneIdx];
+    if (!scene || this.scheduledWavScenes.has(scene.sceneNumber)) return;
+
+    const freshlyDecoded = voiceBuffers[scene.sceneNumber];
+    if (freshlyDecoded && this.ctx && this.ctx.state !== 'closed') {
+      this.scheduledWavScenes.add(scene.sceneNumber);
+      stopDemoSpeech();
+      scheduleSceneVoiceBuffer(
+        this.ctx,
+        this.ctx.destination,
+        freshlyDecoded,
+        0,
+        this.ctx.currentTime + 0.02,
+        SCENE_DURATION_SEC - 0.1,
+        1.0
+      );
+      return;
     }
+
+    speakDemoVoice(scene.narration, story.language);
   }
 }
 
 /**
- * Renders the complete 20.00-second stereo audio mixdown (AI Voice WAVs + Ambient Music + Scene SFX)
- * into an AudioBuffer for direct AAC muxing into the exported 1080×1920 MP4!
+ * Renders the complete stereo audio mixdown (AI Voice WAVs + Ambient Music + Scene SFX)
+ * for any story length (20s to 150s) into an AudioBuffer for AAC MP4 muxing!
  */
 export async function renderOfflineShortsAudioMix(params: {
   story: AnimatedShortStory;
@@ -433,8 +448,9 @@ export async function renderOfflineShortsAudioMix(params: {
 }): Promise<AudioBuffer | null> {
   if (typeof OfflineAudioContext === 'undefined') return null;
 
+  const totalDurationSec = getStoryDurationSec(params.story);
   const sampleRate = 48000;
-  const totalSamples = sampleRate * TOTAL_SHORTS_DURATION_SEC;
+  const totalSamples = sampleRate * totalDurationSec;
   const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
 
   if (params.musicEnabled) {
@@ -443,7 +459,7 @@ export async function renderOfflineShortsAudioMix(params: {
       offline.destination,
       params.story.musicMood,
       0,
-      TOTAL_SHORTS_DURATION_SEC,
+      totalDurationSec,
       0,
       0.32
     );

@@ -182,7 +182,17 @@ export type AnimatedVisualKey =
   | 'courtyard_sanctuary'
   | 'emerald_arch'
   | 'lantern_hall'
-  | 'golden_citadel';
+  | 'golden_citadel'
+  | 'caravan_dunes'
+  | 'madinah_palms'
+  | 'observatory_dome'
+  | 'andalusia_arches'
+  | 'historic_harbor'
+  | 'turquoise_dome';
+
+export type AnimatedAspectRatio = '9:16' | '16:9';
+
+export type AnimatedSceneCount = 4 | 12 | 20 | 24 | 30;
 
 export type AnimatedCameraMotion =
   | 'zoom_in'
@@ -226,6 +236,7 @@ export interface AnimatedShortStory {
   topic: string;
   language: OutputLanguage;
   title: string;
+  sceneCount?: number;
   totalDurationSec: number;
   musicMood: AnimatedMusicMood;
   sourceNote: string;

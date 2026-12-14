@@ -259,11 +259,11 @@ export const ISLAMIC_CREATOR_TOOLS: IslamicToolDefinition[] = [
   {
     id: 'islamic_shorts',
     indexLabel: '07',
-    name: { en: 'Animated Islamic Shorts Maker', hi: 'एनिमेटेड इस्लामिक शॉर्ट्स मेकर' },
-    shortName: { en: 'Animated Shorts', hi: 'एनिमेटेड शॉर्ट्स' },
+    name: { en: 'Animated Story Video Mode', hi: 'एनिमेटेड स्टोरी वीडियो मोड' },
+    shortName: { en: 'Animated Story', hi: 'एनिमेटेड स्टोरी' },
     tagline: {
-      en: 'Ready-to-play 20s animated story (4 × 5s scenes), synced voice narration, captions & 1080×1920 MP4 export',
-      hi: '4 एनिमेटेड सीन (प्रत्येक 5s · कुल 20s), वॉइस नैरेशन, सबटाइटल, वीडियो प्लेयर और 1080×1920 MP4 एक्सपोर्ट',
+      en: '4–30 animated 5s scenes, synced AI voice, Hindi/Urdu/English captions, 9:16 Shorts & 16:9 Long MP4 export',
+      hi: '4 से 30 एनिमेटेड सीन (5s प्रत्येक), AI वॉइस, कैप्शन, वीडियो प्लेयर और 9:16 Shorts व 16:9 Long MP4 एक्सपोर्ट',
     },
     inputLabel: {
       en: 'Islamic History Topic',

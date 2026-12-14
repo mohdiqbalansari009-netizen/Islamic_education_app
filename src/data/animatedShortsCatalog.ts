@@ -1,4 +1,9 @@
-import { AnimatedMusicMood, AnimatedVisualKey } from '../types';
+import {
+  AnimatedAspectRatio,
+  AnimatedMusicMood,
+  AnimatedSceneCount,
+  AnimatedVisualKey,
+} from '../types';
 
 export interface HistoricalVisualAsset {
   key: AnimatedVisualKey;
@@ -16,9 +21,23 @@ export const ANIMATED_VISUAL_CATALOG: Record<AnimatedVisualKey, HistoricalVisual
     accent: '#F3D88B',
     tint: 'rgba(6, 26, 22, 0.34)',
   },
+  caravan_dunes: {
+    key: 'caravan_dunes',
+    label: { en: 'Hijaz Caravan Dunes', hi: 'हिजाज़ रेगिस्तान मार्ग' },
+    src: '/src/assets/images/caravan_desert_dunes_1797249726870.jpg',
+    accent: '#F3D88B',
+    tint: 'rgba(12, 22, 16, 0.30)',
+  },
+  madinah_palms: {
+    key: 'madinah_palms',
+    label: { en: 'Madinah Palm Oasis', hi: 'मदीना खजूर बाग़' },
+    src: '/src/assets/images/madinah_palm_sunrise_1797249726696.jpg',
+    accent: '#E8CC75',
+    tint: 'rgba(8, 24, 18, 0.32)',
+  },
   desert_oasis: {
     key: 'desert_oasis',
-    label: { en: 'Hijaz Desert Oasis', hi: 'हिजाज़ मरुस्थल' },
+    label: { en: 'Arabian Desert Valley', hi: 'अरब घाटी' },
     src: '/src/assets/images/hijaz_desert_oasis_1797161706904.jpg',
     accent: '#E8CC75',
     tint: 'rgba(10, 24, 18, 0.32)',
@@ -37,12 +56,40 @@ export const ANIMATED_VISUAL_CATALOG: Record<AnimatedVisualKey, HistoricalVisual
     accent: '#F3D88B',
     tint: 'rgba(7, 22, 18, 0.35)',
   },
+  observatory_dome: {
+    key: 'observatory_dome',
+    label: { en: 'Islamic Observatory', hi: 'खगोल वेधशाला' },
+    src: '/src/assets/images/islamic_observatory_dome_1797249727754.jpg',
+    accent: '#F3D88B',
+    tint: 'rgba(5, 16, 22, 0.34)',
+  },
   courtyard_sanctuary: {
     key: 'courtyard_sanctuary',
     label: { en: 'Mosque Courtyard', hi: 'मस्जिद आंगन' },
     src: '/src/assets/images/hero_islamic_courtyard_1797161707616.jpg',
     accent: '#E8CC75',
     tint: 'rgba(5, 22, 16, 0.32)',
+  },
+  turquoise_dome: {
+    key: 'turquoise_dome',
+    label: { en: 'Turquoise Mosque Dome', hi: 'फ़ीरोज़ी मस्जिद गुंबद' },
+    src: '/src/assets/images/turquoise_mosque_dome_1797249729717.jpg',
+    accent: '#34D399',
+    tint: 'rgba(4, 18, 16, 0.32)',
+  },
+  andalusia_arches: {
+    key: 'andalusia_arches',
+    label: { en: 'Andalusian Courtyard', hi: 'अंदलुस मेहराब आंगन' },
+    src: '/src/assets/images/andalusia_courtyard_arches_1797249730353.jpg',
+    accent: '#F3D88B',
+    tint: 'rgba(6, 20, 15, 0.32)',
+  },
+  historic_harbor: {
+    key: 'historic_harbor',
+    label: { en: 'Historic Coastal Harbor', hi: 'ऐतिहासिक बंदरगाह' },
+    src: '/src/assets/images/historic_harbor_dhow_1797249729968.jpg',
+    accent: '#E8CC75',
+    tint: 'rgba(4, 18, 24, 0.32)',
   },
   emerald_arch: {
     key: 'emerald_arch',
@@ -70,6 +117,46 @@ export const ANIMATED_VISUAL_CATALOG: Record<AnimatedVisualKey, HistoricalVisual
 export const ANIMATED_VISUAL_LIST: HistoricalVisualAsset[] = Object.values(
   ANIMATED_VISUAL_CATALOG
 );
+
+export interface AnimatedSceneLengthOption {
+  count: AnimatedSceneCount;
+  durationLabel: { en: string; hi: string };
+  recommendedAspect: AnimatedAspectRatio;
+  subtitle: { en: string; hi: string };
+}
+
+export const ANIMATED_SCENE_LENGTH_OPTIONS: AnimatedSceneLengthOption[] = [
+  {
+    count: 4,
+    durationLabel: { en: '4 Scenes · 20s', hi: '4 सीन · 20 सेकंड' },
+    recommendedAspect: '9:16',
+    subtitle: { en: 'Quick Short', hi: 'क्विक शॉर्ट' },
+  },
+  {
+    count: 12,
+    durationLabel: { en: '12 Scenes · 1m', hi: '12 सीन · 1 मिनट' },
+    recommendedAspect: '9:16',
+    subtitle: { en: 'Full Short', hi: 'फुल शॉर्ट' },
+  },
+  {
+    count: 20,
+    durationLabel: { en: '20 Scenes · 1m 40s', hi: '20 सीन · 1:40 मि.' },
+    recommendedAspect: '16:9',
+    subtitle: { en: 'Full Story', hi: 'पूरी कहानी' },
+  },
+  {
+    count: 24,
+    durationLabel: { en: '24 Scenes · 2m', hi: '24 सीन · 2 मिनट' },
+    recommendedAspect: '16:9',
+    subtitle: { en: 'Epic Story', hi: 'लंबी कहानी' },
+  },
+  {
+    count: 30,
+    durationLabel: { en: '30 Scenes · 2m 30s', hi: '30 सीन · 2:30 मि.' },
+    recommendedAspect: '16:9',
+    subtitle: { en: 'Documentary', hi: 'फुल डॉक्यूमेंट्री' },
+  },
+];
 
 export interface AnimatedHistoryPreset {
   id: string;

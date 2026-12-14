@@ -328,8 +328,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 </button>
                 <span className="font-mono-num text-[11px] text-[#F3D88B]">
                   {uiLang === 'hi'
-                    ? '4 सीन × 5s = 20s · 1080×1920 MP4'
-                    : '4 Scenes × 5s = 20s · 1080×1920 MP4'}
+                    ? '4–30 सीन × 5s · 9:16 Shorts व 16:9 Long MP4'
+                    : '4–30 Scenes × 5s · 9:16 Shorts & 16:9 Long MP4'}
                 </span>
               </div>
             </div>
@@ -452,7 +452,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     : 'Long Video (16:9)'
                   : activeTool.id === 'hi_ur_converter'
                     ? 'Script Conversion'
-                    : 'YouTube Shorts (9:16)'}
+                    : '9:16 Shorts & 16:9 Long Video'}
               </span>
             </div>
             <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#F8FAF9]">
