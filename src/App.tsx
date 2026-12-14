@@ -207,7 +207,17 @@ export default function App() {
       </aside>
 
       {/* Right Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-x-clip">
+        {/* Ambient Golden Background Branding */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden select-none lg:left-[256px]"
+        >
+          <span className="deen-bg-watermark px-6 text-center text-4xl font-bold tracking-[0.22em] whitespace-nowrap sm:text-6xl lg:text-7xl">
+            Deen with Iqbal
+          </span>
+        </div>
+
         {/* Top Bar (Compact 52px on mobile, clean Breadcrumb + Action on desktop) */}
         <header
           className={`sticky top-0 z-30 h-[52px] border-b backdrop-blur-md transition-colors duration-200 ${
@@ -239,6 +249,13 @@ export default function App() {
                   {STUDIO_COPY.navFull[activePage][uiLang]}
                 </span>
               </div>
+            </div>
+
+            {/* Centered Golden Brand Signature (Desktop) */}
+            <div className="hidden lg:flex items-center justify-center pointer-events-none select-none">
+              <span className="deen-gold-text text-base font-bold tracking-[0.18em]">
+                Deen with Iqbal
+              </span>
             </div>
 
             {/* Single Contextual Action */}
@@ -278,7 +295,7 @@ export default function App() {
         <StudioOfflineBanner uiLang={uiLang} />
 
         {/* Page Content with Smooth Motion Transitions */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
+        <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
@@ -334,6 +351,13 @@ export default function App() {
               )}
             </motion.div>
           </AnimatePresence>
+
+          {/* Elegant Golden Brand Signature */}
+          <footer className="mt-8 flex items-center justify-center border-t border-[#D4AF37]/15 pt-5 pb-2 select-none">
+            <span className="deen-gold-text text-sm font-bold tracking-[0.22em] sm:text-base">
+              Deen with Iqbal
+            </span>
+          </footer>
         </main>
       </div>
 

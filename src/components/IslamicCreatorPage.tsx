@@ -20,7 +20,11 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { ISLAMIC_CREATOR_TOOLS } from '../data/islamicCreatorData';
+import {
+  ISLAMIC_CREATOR_TOOLS,
+  MY_ISLAMIC_CHANNEL_HASHTAGS,
+  MY_ISLAMIC_CHANNEL_TAGS,
+} from '../data/islamicCreatorData';
 import {
   ConversionDirection,
   IslamicToolId,
@@ -436,6 +440,89 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Quick-Copy Channel Tags & Hashtags Pack */}
+      <section className="rounded-2xl border border-[#D4AF37]/25 bg-[#04140E] p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#F3D88B]">
+            <Hash className="h-4 w-4 text-[#10B981]" />
+            <span>
+              {uiLang === 'hi'
+                ? 'आपके चैनल के मुख्य इस्लामिक टैग्स व हैशटैग्स (18 कीवर्ड्स)'
+                : 'Your Channel Islamic Tags & Hashtags Pack (18 Keywords)'}
+            </span>
+            <span className="font-mono-num text-[11px] font-normal text-[#9CC0B0]">
+              {MY_ISLAMIC_CHANNEL_TAGS.join(', ').length}/500
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                handleCopy('islamic-channel-tags', MY_ISLAMIC_CHANNEL_TAGS.join(', '))
+              }
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#071B14] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+            >
+              {copiedKey === 'islamic-channel-tags' ? (
+                <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {copiedKey === 'islamic-channel-tags'
+                  ? uiLang === 'hi'
+                    ? 'टैग्स कॉपी हुए'
+                    : 'Copied Tags'
+                  : uiLang === 'hi'
+                    ? 'सभी 18 टैग्स कॉपी करें'
+                    : 'Copy All 18 Tags'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleCopy(
+                  'islamic-channel-hashtags',
+                  MY_ISLAMIC_CHANNEL_HASHTAGS.join(' ')
+                )
+              }
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#0B2A1F] px-3 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+            >
+              {copiedKey === 'islamic-channel-hashtags' ? (
+                <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              ) : (
+                <Hash className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {copiedKey === 'islamic-channel-hashtags'
+                  ? uiLang === 'hi'
+                    ? 'हैशटैग्स कॉपी हुए'
+                    : 'Copied Hashtags'
+                  : uiLang === 'hi'
+                    ? 'हैशटैग्स कॉपी करें'
+                    : 'Copy Hashtags'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {MY_ISLAMIC_CHANNEL_TAGS.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => {
+                setInputText(tag);
+                workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="rounded-md border border-[#10B981]/25 bg-[#071B14] px-2.5 py-1 text-[11px] font-medium text-[#D1FAE5] hover:border-[#D4AF37]/60 hover:text-[#F3D88B] cursor-pointer"
+            >
+              {tag}
+            </button>
+          ))}
         </div>
       </section>
 

@@ -14,6 +14,10 @@ import {
   Sparkles,
   Tag,
 } from 'lucide-react';
+import {
+  MY_ISLAMIC_CHANNEL_HASHTAGS,
+  MY_ISLAMIC_CHANNEL_TAGS,
+} from '../data/islamicCreatorData';
 import { STUDIO_COPY } from '../data/studioCopy';
 import {
   OutputLanguage,
@@ -281,9 +285,9 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap gap-2">
             {[
-              'Battle of Badr 2 AH real history',
-              'How to get 1000 subscribers fast',
-              'Hazrat Umar Farooq RA justice story',
+              'Quran reflection & Sukoon in Hindi',
+              'Islamic history Battle of Badr 2 AH',
+              'Allah ke message & Hidayat Islamic shorts',
             ].map((sample) => (
               <button
                 key={sample}
@@ -314,6 +318,81 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
                   : 'Generate SEO Pack'}
             </span>
           </button>
+        </div>
+
+        {/* Saved Islamic Channel Default Tags & Hashtags Quick-Copy Strip */}
+        <div className="rounded-xl border border-[#D4AF37]/25 bg-[#09090B] p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#D4AF37]">
+              <Tag className="h-3.5 w-3.5" />
+              <span>
+                {uiLang === 'hi'
+                  ? 'चैनल डिफ़ॉल्ट इस्लामिक टैग्स पैक (18 कीवर्ड्स)'
+                  : 'Saved Channel Islamic Tags Pack (18 Keywords)'}
+              </span>
+              <span className="font-mono-num text-[11px] text-[#A1A1AA]">
+                {MY_ISLAMIC_CHANNEL_TAGS.join(', ').length}/500
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopy('channel-tags', MY_ISLAMIC_CHANNEL_TAGS.join(', '))
+                }
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#121216] px-2.5 text-[11px] font-semibold text-white hover:border-[#D4AF37] cursor-pointer"
+              >
+                {copiedKey === 'channel-tags' ? (
+                  <Check className="h-3 w-3 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span>
+                  {copiedKey === 'channel-tags'
+                    ? STUDIO_COPY.common.copied[uiLang]
+                    : uiLang === 'hi'
+                      ? 'सभी टैग्स कॉपी'
+                      : 'Copy Tags'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopy(
+                    'channel-hashtags',
+                    MY_ISLAMIC_CHANNEL_HASHTAGS.join(' ')
+                  )
+                }
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#121216] px-2.5 text-[11px] font-semibold text-[#E8CC75] hover:border-[#D4AF37] cursor-pointer"
+              >
+                {copiedKey === 'channel-hashtags' ? (
+                  <Check className="h-3 w-3 text-emerald-400" />
+                ) : (
+                  <Hash className="h-3 w-3" />
+                )}
+                <span>
+                  {copiedKey === 'channel-hashtags'
+                    ? STUDIO_COPY.common.copied[uiLang]
+                    : uiLang === 'hi'
+                      ? 'हैशटैग्स कॉपी'
+                      : 'Copy Hashtags'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {MY_ISLAMIC_CHANNEL_TAGS.map((kw) => (
+              <button
+                key={kw}
+                type="button"
+                onClick={() => setTopic(kw)}
+                className="rounded-md border border-white/10 bg-[#121216] px-2 py-1 text-[11px] text-[#D4D4D8] hover:border-[#D4AF37]/60 hover:text-white cursor-pointer"
+              >
+                {kw}
+              </button>
+            ))}
+          </div>
         </div>
       </form>
 

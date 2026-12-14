@@ -626,17 +626,25 @@ function drawAnimatedQuoteCard(
   roundRectPath(ctx, cardX + 48 * s, cardY + cardH - 22 * s, barW, 4.5 * s, 2.25 * s);
   ctx.fill();
 
-  // Subtle respectful footer signature
-  ctx.shadowBlur = 0;
+  // Elegant glowing golden brand signature
+  const brandY = height - (isLandscape ? 48 : 92) * s;
+  const brandSize = Math.round((isLandscape ? 24 : 27) * s);
+  ctx.save();
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.direction = 'ltr';
-  ctx.fillStyle = 'rgba(243, 216, 139, 0.72)';
-  ctx.font = `600 ${Math.round((isLandscape ? 19 : 21) * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(
-    'ISLAMIC QUOTES & NASEEHAT',
-    width / 2,
-    height - (isLandscape ? 48 : 92) * s
-  );
+  ctx.font = `700 ${brandSize}px "Cinzel", "Outfit", Georgia, serif`;
+  ctx.shadowColor = 'rgba(212, 175, 55, 0.72)';
+  ctx.shadowBlur = 16 * s;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  const goldGrad = ctx.createLinearGradient(0, brandY - brandSize * 0.6, 0, brandY + brandSize * 0.6);
+  goldGrad.addColorStop(0, '#FFF6CC');
+  goldGrad.addColorStop(0.5, '#F0CE73');
+  goldGrad.addColorStop(1, '#C99828');
+  ctx.fillStyle = goldGrad;
+  ctx.fillText('Deen with Iqbal', width / 2, brandY);
+  ctx.restore();
 
   ctx.restore();
 }
@@ -721,17 +729,25 @@ function drawAnimatedStoryCaptions(
     ctx.restore();
   });
 
-  // Subtle respectful branding line
-  ctx.shadowBlur = 0;
+  // Elegant glowing golden brand signature
+  const brandY = height - (isLandscape ? 48 : 92) * s;
+  const brandSize = Math.round((isLandscape ? 24 : 27) * s);
+  ctx.save();
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.direction = 'ltr';
-  ctx.fillStyle = 'rgba(243, 216, 139, 0.72)';
-  ctx.font = `600 ${Math.round((isLandscape ? 19 : 21) * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(
-    'ISLAMIC HISTORY STORIES',
-    width / 2,
-    height - (isLandscape ? 48 : 92) * s
-  );
+  ctx.font = `700 ${brandSize}px "Cinzel", "Outfit", Georgia, serif`;
+  ctx.shadowColor = 'rgba(212, 175, 55, 0.72)';
+  ctx.shadowBlur = 16 * s;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  const goldGrad = ctx.createLinearGradient(0, brandY - brandSize * 0.6, 0, brandY + brandSize * 0.6);
+  goldGrad.addColorStop(0, '#FFF6CC');
+  goldGrad.addColorStop(0.5, '#F0CE73');
+  goldGrad.addColorStop(1, '#C99828');
+  ctx.fillStyle = goldGrad;
+  ctx.fillText('Deen with Iqbal', width / 2, brandY);
+  ctx.restore();
 
   ctx.restore();
 }

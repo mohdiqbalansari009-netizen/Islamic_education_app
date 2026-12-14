@@ -229,18 +229,35 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
         });
       }
 
-      // Reset shadow and draw footer format cue
+      // Reset shadow and draw footer format cue + golden brand signature
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = 'rgba(243, 216, 139, 0.78)';
-      ctx.font = `600 ${format === 'shorts' ? 28 : 20}px "JetBrains Mono", monospace`;
+      ctx.font = `600 ${format === 'shorts' ? 26 : 19}px "JetBrains Mono", monospace`;
       ctx.fillText(
-        format === 'shorts' ? '9:16 SHORTS HD · NON-FIGURATIVE' : '16:9 YOUTUBE HD · NON-FIGURATIVE',
+        format === 'shorts' ? '9:16 SHORTS HD' : '16:9 YOUTUBE HD',
         padX,
         height - 76
       );
+
+      ctx.save();
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'alphabetic';
+      const brandFontSize = format === 'shorts' ? 32 : 25;
+      ctx.font = `700 ${brandFontSize}px "Cinzel", "Outfit", Georgia, serif`;
+      ctx.shadowColor = 'rgba(212, 175, 55, 0.72)';
+      ctx.shadowBlur = 14;
+      const brandGrad = ctx.createLinearGradient(0, height - 102, 0, height - 70);
+      brandGrad.addColorStop(0, '#FFF6CC');
+      brandGrad.addColorStop(0.5, '#F0CE73');
+      brandGrad.addColorStop(1, '#C99828');
+      ctx.fillStyle = brandGrad;
+      ctx.fillText('Deen with Iqbal', width - padX, height - 74);
+      ctx.restore();
     };
 
     const img = new Image();

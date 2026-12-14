@@ -39,6 +39,28 @@
   line-height: 2.25;
 }
 
+.font-brand-gold {
+  font-family: 'Cinzel', 'Outfit', Georgia, serif;
+}
+
+.deen-gold-text {
+  font-family: 'Cinzel', 'Outfit', Georgia, serif;
+  background: linear-gradient(180deg, #fff7d1 0%, #f1d27a 42%, #d4af37 78%, #b38720 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(212, 175, 55, 0.48))
+    drop-shadow(0 0 22px rgba(212, 175, 55, 0.24));
+}
+
+.deen-bg-watermark {
+  font-family: 'Cinzel', 'Outfit', Georgia, serif;
+  color: rgba(243, 216, 139, 0.14);
+  text-shadow:
+    0 0 24px rgba(212, 175, 55, 0.24),
+    0 0 56px rgba(212, 175, 55, 0.12);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
