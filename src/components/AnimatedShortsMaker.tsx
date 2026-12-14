@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Bookmark,
+  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -9,13 +10,12 @@ import {
   Film,
   Loader2,
   Maximize2,
-  Mic,
-  MicOff,
   Minimize2,
   Monitor,
   Music,
   Pause,
   Play,
+  Quote,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -28,33 +28,31 @@ import {
 } from 'lucide-react';
 import {
   ANIMATED_HISTORY_PRESETS,
+  ANIMATED_QUOTE_LENGTH_OPTIONS,
+  ANIMATED_QUOTE_PRESETS,
   ANIMATED_SCENE_LENGTH_OPTIONS,
   ANIMATED_VISUAL_CATALOG,
   ANIMATED_VISUAL_LIST,
 } from '../data/animatedShortsCatalog';
 import {
   AnimatedAspectRatio,
+  AnimatedContentMode,
   AnimatedMusicMood,
   AnimatedSceneCount,
   AnimatedShortStory,
   AnimatedVisualKey,
   OutputLanguage,
   SavedProject,
-  ShortsVoiceResponse,
   UILanguage,
 } from '../types';
 import { postApiJson } from '../utils/apiClient';
+import { LiveShortsAudioController } from '../utils/shortsAudioEngine';
 import {
-  DecodedVoiceMap,
-  decodeVoiceClips,
-  LiveShortsAudioController,
-} from '../utils/shortsAudioEngine';
-import {
+  getSceneDurationSec,
   getStoryDurationSec,
   LoadedVisualMap,
   preloadStoryVisuals,
   renderAnimatedShortFrame,
-  SCENE_DURATION_SEC,
 } from '../utils/shortsCanvasRenderer';
 import {
   exportAnimatedShortMp4,
@@ -77,9 +75,9 @@ const OUTPUT_LANGS: { id: OutputLanguage; label: string }[] = [
 ];
 
 const MUSIC_MOODS: { id: AnimatedMusicMood; label: { en: string; hi: string } }[] = [
-  { id: 'sanctuary_ambient', label: { en: 'Sanctuary Ambient', hi: 'शांत मस्जिद एम्बियंट' } },
-  { id: 'desert_oud', label: { en: 'Hijaz Desert Melody', hi: 'हिजाज़ मरुस्थल धुन' } },
-  { id: 'epic_percussion', label: { en: 'Historical Daf Rhythm', hi: 'ऐतिहासिक दफ़ रिदम' } },
+  { id: 'sanctuary_ambient', label: { en: 'Peaceful Sanctuary', hi: 'शांत मस्जिद धुन' } },
+  { id: 'desert_oud', label: { en: 'Soft Hijaz Melody', hi: 'मधुर हिजाज़ धुन' } },
+  { id: 'epic_percussion', label: { en: 'Gentle Daf Rhythm', hi: 'सौम्य दफ़ रिदम' } },
 ];
 
 function getPreviewDimensions(aspect: AnimatedAspectRatio): { w: number; h: number } {
@@ -93,9 +91,9 @@ function formatTimer(sec: number, maxSec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
 }
 
-function formatSceneRange(idx: number): string {
-  const start = idx * SCENE_DURATION_SEC;
-  const end = (idx + 1) * SCENE_DURATION_SEC;
+function formatSlideRange(idx: number, sceneDurationSec: number): string {
+  const start = idx * sceneDurationSec;
+  const end = (idx + 1) * sceneDurationSec;
   const fmt = (s: number) =>
     `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   return `${fmt(start)}–${fmt(end)}`;
@@ -106,49 +104,39 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   initialTopic,
   onSaveProject,
 }) => {
-  // Creation controls
+  // Primary Content Mode: Islamic History Stories vs Islamic Quotes & Naseehat
+  const [contentMode, setContentMode] = useState<AnimatedContentMode>('story');
   const [topic, setTopic] = useState<string>(
     initialTopic?.trim() || ANIMATED_HISTORY_PRESETS[0].topic
   );
   const [language, setLanguage] = useState<OutputLanguage>('hi');
-  const [musicMood, setMusicMood] = useState<AnimatedMusicMood>('epic_percussion');
-  const [sceneCount, setSceneCount] = useState<AnimatedSceneCount>(20);
+  const [musicMood, setMusicMood] = useState<AnimatedMusicMood>('sanctuary_ambient');
+  const [sceneCount, setSceneCount] = useState<AnimatedSceneCount>(12);
   const [aspectRatio, setAspectRatio] = useState<AnimatedAspectRatio>('9:16');
 
-  // Story + Visuals + Batched Voice state
+  // Generated Visual Deck State (ZERO voiceover!)
   const [story, setStory] = useState<AnimatedShortStory | null>(null);
-  const [generatingStage, setGeneratingStage] = useState<
-    'idle' | 'story' | 'scenes' | 'voice'
-  >('idle');
+  const [generatingStage, setGeneratingStage] = useState<'idle' | 'content' | 'visuals'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [imageMap, setImageMap] = useState<LoadedVisualMap>({});
-  const [voiceMode, setVoiceMode] = useState<'ai_tts' | 'demo'>('demo');
-  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const [voiceBuffers, setVoiceBuffers] = useState<DecodedVoiceMap>({});
-  const [voiceBatchProgress, setVoiceBatchProgress] = useState<{
-    ready: number;
-    total: number;
-    loading: boolean;
-  }>({ ready: 0, total: 0, loading: false });
 
-  // Interactive Video Player state
+  // Interactive Video Player & Background Music Controls
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [autoPlay, setAutoPlay] = useState<boolean>(true);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
-  const [sfxEnabled, setSfxEnabled] = useState<boolean>(true);
+  const [musicVolume, setMusicVolume] = useState<number>(0.45); // Calm low volume by default
   const [editingSceneIdx, setEditingSceneIdx] = useState<number | null>(null);
 
-  // Dual Format MP4 Export state (1080x1920 & 1920x1080)
+  // Dual Format MP4 Export State (1080×1920 & 1920×1080)
   const [exportingAspect, setExportingAspect] = useState<AnimatedAspectRatio | null>(null);
   const [exportProgress, setExportProgress] = useState<ExportProgressInfo | null>(null);
   const [exportedResult, setExportedResult] = useState<ExportVideoResult | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
-  // Refs for smooth 60fps animation & clean cancellation
+  // Refs for smooth 60fps Canvas playback & clean teardown
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fullscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerSectionRef = useRef<HTMLDivElement | null>(null);
@@ -156,13 +144,8 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   const rafRef = useRef<number | null>(null);
   const playTimeRef = useRef<number>(0);
   const lastFrameTsRef = useRef<number>(0);
-  const voiceBuffersRef = useRef<DecodedVoiceMap>({});
   const generationRunIdRef = useRef<number>(0);
   const exportAbortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    voiceBuffersRef.current = voiceBuffers;
-  }, [voiceBuffers]);
 
   useEffect(() => {
     if (initialTopic && initialTopic.trim()) {
@@ -190,13 +173,39 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen]);
 
+  // Smooth real-time music volume update without interrupting playback
+  useEffect(() => {
+    if (isPlaying) {
+      audioControllerRef.current?.setVolume(musicEnabled, musicVolume);
+    }
+  }, [musicEnabled, musicVolume, isPlaying]);
+
+  const activePresets =
+    contentMode === 'quotes' ? ANIMATED_QUOTE_PRESETS : ANIMATED_HISTORY_PRESETS;
+  const activeLengthOptions =
+    contentMode === 'quotes' ? ANIMATED_QUOTE_LENGTH_OPTIONS : ANIMATED_SCENE_LENGTH_OPTIONS;
+  const formUnitDurationSec = contentMode === 'quotes' ? 6 : 5;
+
+  const activeSceneDurationSec = getSceneDurationSec(story);
   const totalScenes = story?.scenes.length || sceneCount;
   const totalDurationSec = getStoryDurationSec(story);
   const currentSceneIndex = Math.min(
     Math.max(0, totalScenes - 1),
-    Math.floor(currentTime / SCENE_DURATION_SEC)
+    Math.floor(currentTime / activeSceneDurationSec)
   );
   const previewDims = getPreviewDimensions(aspectRatio);
+
+  const handleSwitchMode = (nextMode: AnimatedContentMode) => {
+    if (nextMode === contentMode) return;
+    setContentMode(nextMode);
+    setError(null);
+    const nextPresets =
+      nextMode === 'quotes' ? ANIMATED_QUOTE_PRESETS : ANIMATED_HISTORY_PRESETS;
+    setTopic(nextPresets[0].topic);
+    setMusicMood(nextPresets[0].mood);
+    setSceneCount(nextMode === 'quotes' ? 8 : 12);
+    setAspectRatio('9:16');
+  };
 
   const paintFrameAt = useCallback(
     (timeSec: number) => {
@@ -238,13 +247,13 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     (
       startSec: number,
       storyOverride?: AnimatedShortStory,
-      buffersOverride?: DecodedVoiceMap,
       visualsOverride?: LoadedVisualMap
     ) => {
       const activeStory = storyOverride || story;
       if (!activeStory || activeStory.scenes.length === 0) return;
 
       const activeImages = visualsOverride || imageMap;
+      const slideDur = getSceneDurationSec(activeStory);
       const durationSec = getStoryDurationSec(activeStory);
       const safeStart = startSec >= durationSec - 0.05 ? 0 : Math.max(0, startSec);
       playTimeRef.current = safeStart;
@@ -255,21 +264,17 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
       const startSceneIdx = Math.min(
         activeStory.scenes.length - 1,
-        Math.floor(safeStart / SCENE_DURATION_SEC)
+        Math.floor(safeStart / slideDur)
       );
       const stopLimitSec = autoPlay
         ? durationSec
-        : Math.min(durationSec, (startSceneIdx + 1) * SCENE_DURATION_SEC);
-
-      const activeBuffers = buffersOverride || voiceBuffersRef.current;
+        : Math.min(durationSec, (startSceneIdx + 1) * slideDur);
 
       audioControllerRef.current?.startFrom({
         story: activeStory,
-        voiceBuffers: activeBuffers,
         startTimeSec: safeStart,
         musicEnabled,
-        sfxEnabled,
-        voiceEnabled,
+        musicVolume,
       });
 
       lastFrameTsRef.current = performance.now();
@@ -319,38 +324,13 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
             nextTime
           );
         }
-        audioControllerRef.current?.syncVoiceOnTick(
-          activeStory,
-          nextTime,
-          voiceEnabled,
-          voiceBuffersRef.current
-        );
 
         rafRef.current = requestAnimationFrame(tick);
       };
 
       rafRef.current = requestAnimationFrame(tick);
     },
-    [story, autoPlay, musicEnabled, sfxEnabled, voiceEnabled, imageMap]
-  );
-
-  const restartAudioIfPlaying = useCallback(
-    (overrides?: {
-      voiceEnabled?: boolean;
-      musicEnabled?: boolean;
-      sfxEnabled?: boolean;
-    }) => {
-      if (!isPlaying || !story) return;
-      audioControllerRef.current?.startFrom({
-        story,
-        voiceBuffers: voiceBuffersRef.current,
-        startTimeSec: playTimeRef.current,
-        musicEnabled: overrides?.musicEnabled ?? musicEnabled,
-        sfxEnabled: overrides?.sfxEnabled ?? sfxEnabled,
-        voiceEnabled: overrides?.voiceEnabled ?? voiceEnabled,
-      });
-    },
-    [isPlaying, story, musicEnabled, sfxEnabled, voiceEnabled]
+    [story, autoPlay, musicEnabled, musicVolume, imageMap]
   );
 
   const handleTogglePlay = () => {
@@ -369,8 +349,9 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
   const handleJumpToScene = (sceneIdx: number) => {
     if (!story) return;
+    const slideDur = getSceneDurationSec(story);
     const clampedIdx = Math.max(0, Math.min(story.scenes.length - 1, sceneIdx));
-    const targetSec = clampedIdx * SCENE_DURATION_SEC;
+    const targetSec = clampedIdx * slideDur;
     if (isPlaying) {
       startPlaybackFrom(targetSec);
     } else {
@@ -391,71 +372,35 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     }
   };
 
-  // Stream AI voice batches in chunks of 4 scenes so 20-30 scene stories start playing immediately!
-  const streamRemainingVoiceBatches = async (
-    runId: number,
-    generatedStory: AnimatedShortStory,
-    lang: OutputLanguage,
-    initialMap: DecodedVoiceMap
-  ) => {
-    const total = generatedStory.scenes.length;
-    let combined: DecodedVoiceMap = { ...initialMap };
-    let readyCount = Object.keys(combined).length;
-
-    if (total <= 4) {
-      setVoiceBatchProgress({ ready: readyCount, total, loading: false });
-      return;
+  const handleChangeLiveMood = (nextMood: AnimatedMusicMood) => {
+    setMusicMood(nextMood);
+    if (!story) return;
+    const updatedStory = { ...story, musicMood: nextMood };
+    setStory(updatedStory);
+    setExportedResult(null);
+    if (isPlaying) {
+      audioControllerRef.current?.startFrom({
+        story: updatedStory,
+        startTimeSec: playTimeRef.current,
+        musicEnabled,
+        musicVolume,
+      });
     }
-
-    setVoiceBatchProgress({ ready: readyCount, total, loading: true });
-
-    for (let start = 4; start < total; start += 4) {
-      if (generationRunIdRef.current !== runId) return;
-      const chunk = generatedStory.scenes.slice(start, start + 4);
-      const batchRes = await postApiJson<ShortsVoiceResponse>(
-        '/api/shorts-voice',
-        {
-          language: lang,
-          scenes: chunk.map((s) => ({
-            sceneNumber: s.sceneNumber,
-            narration: s.narration,
-          })),
-        },
-        uiLang
-      );
-
-      if (generationRunIdRef.current !== runId) return;
-
-      if (
-        batchRes.ok &&
-        batchRes.data.voiceMode === 'ai_tts' &&
-        batchRes.data.clips.length > 0
-      ) {
-        const decodedBatch = await decodeVoiceClips(batchRes.data.clips);
-        if (generationRunIdRef.current !== runId) return;
-        combined = { ...combined, ...decodedBatch };
-        readyCount = Object.keys(combined).length;
-        setVoiceBuffers(combined);
-        setVoiceBatchProgress({ ready: readyCount, total, loading: start + 4 < total });
-      } else {
-        // Stop background TTS batches cleanly if server is in Demo Voice Mode or quota-paused
-        setVoiceBatchProgress({ ready: readyCount, total, loading: false });
-        return;
-      }
-    }
-
-    setVoiceBatchProgress({ ready: readyCount, total, loading: false });
   };
 
-  // Main Action: CREATE ANIMATED STORY (Generates 4-30 five-second scenes + visuals + synced voice)
-  const handleCreateAnimatedStory = async (e?: React.FormEvent) => {
+  // Main Generation Action: Creates Story (5s/scene) OR Quotes & Naseehat (6s/quote) — Music Only!
+  const handleCreateAnimatedVideo = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanTopic = topic.trim();
     if (cleanTopic.length < 2) {
       setError(
         uiLang === 'hi'
-          ? 'कृपया इस्लामी इतिहास का विषय लिखें या ऊपर दिए गए विकल्पों में से चुनें।'
-          : 'Please enter or select an Islamic History topic (at least 2 characters).'
+          ? contentMode === 'quotes'
+            ? 'कृपया इस्लामी कोट्स या नसीहत का विषय चुनें या लिखें।'
+            : 'कृपया इस्लामी इतिहास की कहानी का विषय चुनें या लिखें।'
+          : contentMode === 'quotes'
+            ? 'Please select or enter an Islamic Quotes & Naseehat topic.'
+            : 'Please select or enter an Islamic History topic.'
       );
       return;
     }
@@ -469,15 +414,14 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     setExportedResult(null);
     setExportProgress(null);
     setSavedNotice(false);
-    setVoiceNotice(null);
-    setVoiceBuffers({});
-    setVoiceBatchProgress({ ready: 0, total: sceneCount, loading: false });
-    setGeneratingStage('story');
+    setEditingSceneIdx(null);
+    setGeneratingStage('content');
 
     try {
-      const storyRes = await postApiJson<AnimatedShortStory>(
+      const res = await postApiJson<AnimatedShortStory>(
         '/api/shorts-story',
         {
+          contentMode,
           topic: cleanTopic,
           language,
           mood: musicMood,
@@ -488,91 +432,36 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
       if (generationRunIdRef.current !== runId) return;
 
-      if (!storyRes.ok) {
-        setError(storyRes.error);
+      if (!res.ok) {
+        setError(res.error);
         setGeneratingStage('idle');
         return;
       }
 
-      const generatedStory = storyRes.data;
-      setStory(generatedStory);
-      setGeneratingStage('scenes');
+      const generated = res.data;
+      setStory(generated);
+      setGeneratingStage('visuals');
 
-      // Preload all unique historical visuals used across all scenes
-      const visualKeys = generatedStory.scenes.map((s) => s.visualKey);
+      const visualKeys = generated.scenes.map((s) => s.visualKey);
       const loadedVisuals = await preloadStoryVisuals(visualKeys);
       if (generationRunIdRef.current !== runId) return;
-      setImageMap((prev) => ({ ...prev, ...loadedVisuals }));
-
-      // Synthesize opening batch (Scenes 1–4) immediately so playback starts fast
-      setGeneratingStage('voice');
-      const firstBatchScenes = generatedStory.scenes.slice(0, 4);
-      const voiceRes = await postApiJson<ShortsVoiceResponse>(
-        '/api/shorts-voice',
-        {
-          language,
-          scenes: firstBatchScenes.map((s) => ({
-            sceneNumber: s.sceneNumber,
-            narration: s.narration,
-          })),
-        },
-        uiLang
-      );
-
-      if (generationRunIdRef.current !== runId) return;
-
-      let initialVoiceMap: DecodedVoiceMap = {};
-      if (
-        voiceRes.ok &&
-        voiceRes.data.voiceMode === 'ai_tts' &&
-        voiceRes.data.clips.length > 0
-      ) {
-        initialVoiceMap = await decodeVoiceClips(voiceRes.data.clips);
-        if (generationRunIdRef.current !== runId) return;
-        setVoiceBuffers(initialVoiceMap);
-        voiceBuffersRef.current = initialVoiceMap;
-        setVoiceMode('ai_tts');
-        setVoiceNotice(null);
-
-        // Stream remaining batches (Scenes 5..30) in background while viewer watches Scenes 1..4!
-        if (generatedStory.scenes.length > 4) {
-          void streamRemainingVoiceBatches(runId, generatedStory, language, initialVoiceMap);
-        } else {
-          setVoiceBatchProgress({
-            ready: Object.keys(initialVoiceMap).length,
-            total: generatedStory.scenes.length,
-            loading: false,
-          });
-        }
-      } else {
-        setVoiceBuffers({});
-        voiceBuffersRef.current = {};
-        setVoiceMode('demo');
-        setVoiceBatchProgress({ ready: 0, total: generatedStory.scenes.length, loading: false });
-        setVoiceNotice(
-          voiceRes.ok && voiceRes.data.demoNotice
-            ? voiceRes.data.demoNotice
-            : uiLang === 'hi'
-              ? 'डेमो वॉइस मोड सक्रिय: डिवाइस वॉइस और बैकग्राउंड संगीत के साथ प्लेबैक तैयार है।'
-              : 'Demo Voice Mode active: Playing with device narration + synthesized ambient soundtrack.'
-        );
-      }
 
       const mergedImages = { ...imageMap, ...loadedVisuals };
+      setImageMap(mergedImages);
       setGeneratingStage('idle');
       playTimeRef.current = 0;
       setCurrentTime(0);
 
       setTimeout(() => {
         playerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        startPlaybackFrom(0, generatedStory, initialVoiceMap, mergedImages);
-      }, 140);
+        startPlaybackFrom(0, generated, mergedImages);
+      }, 120);
     } catch (err) {
       if (generationRunIdRef.current !== runId) return;
       setError(
         err instanceof Error
           ? err.message
-          : 'Could not generate animated story. Please try again.'
+          : 'Could not generate animated video. Please try again.'
       );
       setGeneratingStage('idle');
     }
@@ -619,11 +508,9 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
       const exported = await exportAnimatedShortMp4({
         story,
         imageMap: ensuredMap,
-        voiceBuffers: voiceBuffersRef.current,
         aspectRatio: targetAspect,
         musicEnabled,
-        sfxEnabled,
-        voiceEnabled,
+        musicVolume,
         signal: controller.signal,
         onProgress: (info) => setExportProgress(info),
       });
@@ -650,22 +537,24 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     setExportProgress(null);
   };
 
-  const handleSaveStoryProject = () => {
+  const handleSaveProject = () => {
     if (!story) return;
+    const slideDur = getSceneDurationSec(story);
+    const isQuotes = story.contentMode === 'quotes';
     const summaryLines = story.scenes
       .map(
         (s, idx) =>
-          `Scene ${s.sceneNumber} (${formatSceneRange(idx)}): ${s.title}\n${s.narration}`
+          `${isQuotes ? 'Quote' : 'Scene'} ${s.sceneNumber} (${formatSlideRange(idx, slideDur)}): ${s.title}\n${s.captionText}${s.attribution ? `\n— ${s.attribution}` : ''}`
       )
       .join('\n\n');
 
     const durSec = getStoryDurationSec(story);
     onSaveProject({
       type: 'islamic',
-      title: `Animated Story (${story.scenes.length} Scenes · ${durSec}s): ${story.title}`,
+      title: `${isQuotes ? 'Islamic Quotes Video' : 'Islamic Story Video'} (${story.scenes.length} · ${formatTimer(durSec, durSec)}): ${story.title}`,
       format: aspectRatio === '16:9' ? 'long' : 'shorts',
       outputLang: story.language,
-      summary: `${story.scenes.length} Animated Scenes × 5s = ${formatTimer(durSec, durSec)} · 9:16 & 16:9 MP4 Ready`,
+      summary: `${story.scenes.length} ${isQuotes ? 'Quotes × 6s' : 'Scenes × 5s'} · Soft Music Only · 9:16 & 16:9 MP4`,
       fullText: `${story.title}\n\n${summaryLines}\n\nSource Note: ${story.sourceNote}`,
     });
     setSavedNotice(true);
@@ -675,6 +564,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   const isGenerating = generatingStage !== 'idle';
   const isStoryRtl = story?.language === 'ur';
   const isExporting = exportingAspect !== null;
+  const isActiveQuotes = story?.contentMode === 'quotes';
 
   const activeScene = useMemo(() => {
     if (!story) return null;
@@ -683,30 +573,118 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Story Creation Form: Topic, Scene Count (4-30), Language, Aspect Ratio & CTA */}
+      {/* Mode Switcher: A. Islamic History Stories  |  B. Islamic Quotes & Naseehat */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => handleSwitchMode('story')}
+          className={`group flex items-start gap-3.5 rounded-2xl border p-4 text-start transition-all cursor-pointer ${
+            contentMode === 'story'
+              ? 'border-[#D4AF37] bg-gradient-to-br from-[#0B2A1F] to-[#061912] shadow-lg'
+              : 'border-[#10B981]/20 bg-[#04140E] hover:border-[#D4AF37]/50'
+          }`}
+        >
+          <span
+            className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+              contentMode === 'story'
+                ? 'border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#F3D88B]'
+                : 'border-[#10B981]/25 bg-[#071B14] text-[#34D399]'
+            }`}
+          >
+            <BookOpen className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`font-display text-sm sm:text-base font-bold ${
+                  contentMode === 'story' ? 'text-[#F3D88B]' : 'text-[#F8FAF9]'
+                }`}
+              >
+                {uiLang === 'hi' ? 'A. इस्लामी इतिहास की कहानियाँ' : 'A. Islamic History Stories'}
+              </span>
+              <span className="font-mono-num text-[11px] text-[#34D399]">5s / Scene</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-[#9CC0B0]">
+              {uiLang === 'hi'
+                ? 'सच्ची व प्रमाणित ऐतिहासिक घटनाएँ, 5-5 सेकंड के सिनेमैटिक HD सीन, सुंदर टेक्स्ट कैप्शन व शांत बैकग्राउंड संगीत।'
+                : 'Authentic historical events split into 5-second cinematic HD scenes with animated captions & soft background music.'}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSwitchMode('quotes')}
+          className={`group flex items-start gap-3.5 rounded-2xl border p-4 text-start transition-all cursor-pointer ${
+            contentMode === 'quotes'
+              ? 'border-[#D4AF37] bg-gradient-to-br from-[#0B2A1F] to-[#061912] shadow-lg'
+              : 'border-[#10B981]/20 bg-[#04140E] hover:border-[#D4AF37]/50'
+          }`}
+        >
+          <span
+            className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+              contentMode === 'quotes'
+                ? 'border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#F3D88B]'
+                : 'border-[#10B981]/25 bg-[#071B14] text-[#34D399]'
+            }`}
+          >
+            <Quote className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`font-display text-sm sm:text-base font-bold ${
+                  contentMode === 'quotes' ? 'text-[#F3D88B]' : 'text-[#F8FAF9]'
+                }`}
+              >
+                {uiLang === 'hi' ? 'B. इस्लामी कोट्स व नसीहतें' : 'B. Islamic Quotes & Naseehat'}
+              </span>
+              <span className="font-mono-num text-[11px] text-[#34D399]">6s / Quote</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-[#9CC0B0]">
+              {uiLang === 'hi'
+                ? 'हकीम लुकमान की नसीहतें, क़ुरआन व सहीह हदीस का पैग़ाम, सब्र, शुक्र, नमाज़, अख़लाक़, माँ-बाप — सुनहरे-सफ़ेद स्टाइल में।'
+                : 'Luqman al-Hakim Naseehat, Quranic reflections, Sahih Hadith wisdom, Sabr, Shukr, Namaz, Akhlaq & Parents in gold-and-white.'}
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {/* Creation Form: Presets, Topic, Length, Language, Format & Soft Music Mood */}
       <form
-        onSubmit={handleCreateAnimatedStory}
+        onSubmit={handleCreateAnimatedVideo}
         className="rounded-2xl border border-[#D4AF37]/30 bg-[#04140E] p-4 sm:p-6 space-y-5"
       >
-        {/* Topic Input + Curated Islamic History Presets */}
+        {/* Step 1: Curated Presets + Topic Input */}
         <div>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <label
               htmlFor="animated-story-topic"
               className="text-xs font-bold text-[#F3D88B]"
             >
-              {uiLang === 'hi'
-                ? '1. इस्लामी इतिहास की कहानी का विषय चुनें या लिखें'
-                : '1. Choose or Enter an Islamic History Story Topic'}
+              {contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? '1. इस्लामी कोट्स व नसीहत का विषय चुनें या लिखें'
+                  : '1. Choose or Enter an Islamic Quotes & Naseehat Theme'
+                : uiLang === 'hi'
+                  ? '1. इस्लामी इतिहास की कहानी का विषय चुनें या लिखें'
+                  : '1. Choose or Enter an Islamic History Story Topic'}
             </label>
             <span className="font-mono-num text-xs text-[#9CC0B0]">
-              {sceneCount} {uiLang === 'hi' ? 'सीन × 5s' : 'Scenes × 5s'} ·{' '}
-              {formatTimer(sceneCount * 5, sceneCount * 5)}
+              {sceneCount}{' '}
+              {contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? 'कोट्स × 6s'
+                  : 'Quotes × 6s'
+                : uiLang === 'hi'
+                  ? 'सीन × 5s'
+                  : 'Scenes × 5s'}{' '}
+              · {formatTimer(sceneCount * formUnitDurationSec, sceneCount * formUnitDurationSec)}
             </span>
           </div>
 
           <div className="mb-3 flex flex-wrap gap-1.5">
-            {ANIMATED_HISTORY_PRESETS.map((preset) => {
+            {activePresets.map((preset) => {
               const selected = topic.trim() === preset.topic;
               return (
                 <button
@@ -734,30 +712,38 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder={
-              uiLang === 'hi'
-                ? 'जैसे: ग़ज़वा-ए-बद्र, हिजरत-ए-मदीना, बैतुल हिकमा, हज़रत उमर (रज़ि.) का इंसाफ़...'
-                : 'e.g., Battle of Badr, Hijrah to Madinah, House of Wisdom, Justice of Umar (RA)...'
+              contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? 'जैसे: हकीम लुकमान की नसीहतें, सब्र और शुक्र, माँ-बाप की ख़िदमत, ज़िंदगी और आख़िरत...'
+                  : 'e.g., Luqman al-Hakim Naseehat, Sabr & Shukr, Namaz, Honoring Parents, Life & Akhirah...'
+                : uiLang === 'hi'
+                  ? 'जैसे: ग़ज़वा-ए-बद्र, हिजरत-ए-मदीना, बैतुल हिकमा, हज़रत उमर (रज़ि.) का इंसाफ़...'
+                  : 'e.g., Battle of Badr, Hijrah to Madinah, House of Wisdom, Justice of Umar (RA)...'
             }
             className="w-full min-h-[48px] rounded-xl border border-[#10B981]/30 bg-[#071B14] px-4 text-sm text-[#F8FAF9] placeholder-[#6E9484] focus:border-[#D4AF37] focus:outline-none"
           />
         </div>
 
-        {/* Story Length Selector (4, 12, 20, 24, 30 Animated Scenes — 5s each!) */}
+        {/* Step 2: Scene / Quote Count Selector */}
         <div>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-xs font-bold text-[#F3D88B]">
-              {uiLang === 'hi'
-                ? '2. कहानी की लंबाई और एनिमेटेड सीन संख्या (प्रत्येक 5 सेकंड)'
-                : '2. Story Length & Scene Count (5 Seconds Per Scene)'}
+              {contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? '2. कोट्स की संख्या चुनें (प्रत्येक कोट 6 सेकंड)'
+                  : '2. Number of Quotes (6 Seconds Per Quote)'
+                : uiLang === 'hi'
+                  ? '2. सीन की संख्या चुनें (प्रत्येक सीन 5 सेकंड)'
+                  : '2. Story Length & Scene Count (5 Seconds Per Scene)'}
             </span>
             <span className="text-[11px] text-[#9CC0B0]">
               {uiLang === 'hi'
-                ? '20–30 सीन की पूर्ण डॉक्यूमेंट्री कहानी उपलब्ध'
-                : 'Supports full 20–30 scene documentary stories'}
+                ? 'शॉर्ट्स (9:16) और लॉन्ग वीडियो (16:9) दोनों के लिए तैयार'
+                : 'Ready for both 9:16 Shorts and 16:9 Long Video'}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {ANIMATED_SCENE_LENGTH_OPTIONS.map((opt) => {
+            {activeLengthOptions.map((opt) => {
               const isSelected = sceneCount === opt.count;
               return (
                 <button
@@ -785,13 +771,13 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
           </div>
         </div>
 
-        {/* Language, Video Format (9:16 vs 16:9) & Soundtrack Mood */}
+        {/* Step 3–5: Language, Aspect Ratio & Background Music Mood */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <span className="mb-2 block text-xs font-bold text-[#F3D88B]">
               {uiLang === 'hi'
-                ? '3. भाषा (कहानी, वॉइस व कैप्शन)'
-                : '3. Language (Story, Voice & Captions)'}
+                ? '3. स्क्रीन टेक्स्ट की भाषा'
+                : '3. On-Screen Text Language'}
             </span>
             <div className="grid grid-cols-2 gap-2">
               {OUTPUT_LANGS.map((lang) => (
@@ -845,14 +831,16 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
           <div className="lg:col-span-4">
             <span className="mb-2 block text-xs font-bold text-[#F3D88B]">
-              {uiLang === 'hi' ? '5. बैकग्राउंड ऑडियो मूड' : '5. Background Audio Mood'}
+              {uiLang === 'hi'
+                ? '5. शांत बैकग्राउंड संगीत (केवल संगीत)'
+                : '5. Soft Background Music Only'}
             </span>
             <div className="grid grid-cols-1 gap-2">
               {MUSIC_MOODS.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMusicMood(m.id)}
+                  onClick={() => handleChangeLiveMood(m.id)}
                   className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                     musicMood === m.id
                       ? 'border-[#10B981] bg-[#059669]/25 text-[#D1FAE5]'
@@ -877,26 +865,30 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
               <>
                 <Loader2 className="h-4 w-4 animate-spin text-[#F3D88B]" />
                 <span>
-                  {generatingStage === 'story'
-                    ? uiLang === 'hi'
-                      ? `${sceneCount} एनिमेटेड सीन की कहानी बन रही है...`
-                      : `Creating ${sceneCount}-Scene Animated Story...`
-                    : generatingStage === 'scenes'
+                  {generatingStage === 'content'
+                    ? contentMode === 'quotes'
                       ? uiLang === 'hi'
-                        ? 'ऐतिहासिक दृश्य तैयार हो रहे हैं...'
-                        : 'Preparing Historical Visuals...'
+                        ? `${sceneCount} इस्लामी कोट्स तैयार हो रहे हैं...`
+                        : `Creating ${sceneCount} Islamic Quotes...`
                       : uiLang === 'hi'
-                        ? 'AI वॉइस नैरेशन जुड़ रही है...'
-                        : 'Synthesizing Voice Narration...'}
+                        ? `${sceneCount} एनिमेटेड सीन बन रहे हैं...`
+                        : `Creating ${sceneCount}-Scene Animated Story...`
+                    : uiLang === 'hi'
+                      ? 'HD इस्लामी विज़ुअल्स लोड हो रहे हैं...'
+                      : 'Loading HD Islamic Visuals...'}
                 </span>
               </>
             ) : (
               <>
                 <Wand2 className="h-4 w-4 text-[#F3D88B]" />
                 <span>
-                  {uiLang === 'hi'
-                    ? `एनिमेटेड स्टोरी वीडियो बनाएँ (${sceneCount} सीन)`
-                    : `Create Animated Story (${sceneCount} Scenes)`}
+                  {contentMode === 'quotes'
+                    ? uiLang === 'hi'
+                      ? `इस्लामी कोट्स वीडियो बनाएँ (${sceneCount} कोट्स)`
+                      : `Create Islamic Quotes Video (${sceneCount} Quotes)`
+                    : uiLang === 'hi'
+                      ? `इस्लामी स्टोरी वीडियो बनाएँ (${sceneCount} सीन)`
+                      : `Create Islamic Story Video (${sceneCount} Scenes)`}
                 </span>
               </>
             )}
@@ -906,14 +898,14 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#D4AF37]" />
             <span>
               {uiLang === 'hi'
-                ? 'सम्मानजनक ऐतिहासिक चित्रण · नबियों के चेहरे नहीं'
-                : 'Respectful non-figurative Islamic visuals · Zero Prophet faces'}
+                ? 'कोई वॉइसओवर नहीं · केवल शांत बैकग्राउंड संगीत व प्रामाणिक टेक्स्ट'
+                : 'No voiceover · Soft copyright-free music & authentic Islamic visuals only'}
             </span>
           </div>
         </div>
       </form>
 
-      {/* Error State */}
+      {/* Error Banner */}
       {error && (
         <div className="flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
@@ -927,92 +919,79 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
           <div className="flex items-center gap-3 text-sm font-bold text-[#F3D88B]">
             <Loader2 className="h-5 w-5 animate-spin text-[#10B981]" />
             <span>
-              {uiLang === 'hi'
-                ? `आपकी ${sceneCount}-सीन (${formatTimer(sceneCount * 5, sceneCount * 5)}) एनिमेटेड इस्लामी कहानी तैयार हो रही है...`
-                : `Building your ready-to-play ${sceneCount}-scene (${formatTimer(sceneCount * 5, sceneCount * 5)}) Animated Story...`}
+              {contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? `आपके ${sceneCount} इस्लामी कोट्स व नसीहतों का एनिमेटेड वीडियो तैयार हो रहा है...`
+                  : `Building your ${sceneCount}-slide Animated Islamic Quotes & Naseehat video...`
+                : uiLang === 'hi'
+                  ? `आपकी ${sceneCount}-सीन एनिमेटेड इस्लामी कहानी तैयार हो रही है...`
+                  : `Building your ${sceneCount}-scene Animated Islamic History Story...`}
             </span>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-xs">
             <div
               className={`rounded-xl border p-3 ${
-                generatingStage === 'story'
+                generatingStage === 'content'
                   ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
                   : 'border-[#10B981]/40 bg-[#059669]/15 text-[#D1FAE5]'
               }`}
             >
-              1. {uiLang === 'hi' ? `${sceneCount} सीन की कहानी` : `${sceneCount}-Scene Narrative`}
+              1.{' '}
+              {contentMode === 'quotes'
+                ? uiLang === 'hi'
+                  ? `${sceneCount} प्रामाणिक इस्लामी कोट्स व संदर्भ`
+                  : `${sceneCount} Authentic Islamic Quotes & Attributions`
+                : uiLang === 'hi'
+                  ? `${sceneCount} सीन की प्रामाणिक कहानी व कैप्शन`
+                  : `${sceneCount}-Scene Authentic Narrative & Captions`}
             </div>
             <div
               className={`rounded-xl border p-3 ${
-                generatingStage === 'scenes'
-                  ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
-                  : generatingStage === 'voice'
-                    ? 'border-[#10B981]/40 bg-[#059669]/15 text-[#D1FAE5]'
-                    : 'border-[#10B981]/15 bg-[#071B14] text-[#6E9484]'
-              }`}
-            >
-              2. {uiLang === 'hi' ? '5s एनिमेटेड दृश्य व ट्रांज़िशन' : '5s Animated Visuals & Transitions'}
-            </div>
-            <div
-              className={`rounded-xl border p-3 ${
-                generatingStage === 'voice'
+                generatingStage === 'visuals'
                   ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
                   : 'border-[#10B981]/15 bg-[#071B14] text-[#6E9484]'
               }`}
             >
-              3. {uiLang === 'hi' ? 'AI वॉइस नैरेशन व कैप्शन' : 'AI Voice Narration & Captions'}
+              2.{' '}
+              {uiLang === 'hi'
+                ? 'HD इस्लामी बैकग्राउंड, गोल्डन पार्टिकल्स व शांत संगीत'
+                : 'HD Islamic Visuals, Golden Particles & Soft Music'}
             </div>
           </div>
         </div>
       )}
 
-      {/* LIVE ANIMATED STORY VIDEO PLAYER + EXPORT + SCENE CHAPTERS */}
+      {/* LIVE VIDEO PLAYER + MUSIC CONTROLS + MP4 EXPORT + SLIDE STRIP */}
       {story && !isGenerating && (
         <div ref={playerSectionRef} className="space-y-6">
-          {/* Transparent Demo Mode / Voice Mode Notice (Only when active) */}
-          {(story.demoMode || voiceMode === 'demo') && (
-            <div className="flex flex-col gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#04140E] p-4 text-xs leading-relaxed text-[#F3D88B]">
-              {story.demoMode && story.demoNotice && (
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
-                  <span>{story.demoNotice}</span>
-                </div>
-              )}
-              {voiceMode === 'demo' && voiceNotice && (
-                <div className="flex items-start gap-2 text-[#D1FAE5]">
-                  <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#34D399]" />
-                  <span>{voiceNotice}</span>
-                </div>
-              )}
+          {/* Transparent Demo Mode Notice (Only when server is in Demo Mode) */}
+          {story.demoMode && story.demoNotice && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#D4AF37]/35 bg-[#04140E] p-4 text-xs leading-relaxed text-[#F3D88B]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+              <span>{story.demoNotice}</span>
             </div>
           )}
 
-          {/* Main Theater + Controls Section */}
+          {/* Main Theater + Controls Card */}
           <div className="rounded-2xl border border-[#D4AF37]/35 bg-[#030F0B] p-4 sm:p-6 space-y-5">
-            {/* Top Theater Header: Story Title, Aspect Switcher & Voice Status */}
+            {/* Top Theater Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#10B981]/20 pb-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CC0B0] font-mono-num">
                   <span className="text-[#F3D88B] font-semibold">
-                    {story.scenes.length} {uiLang === 'hi' ? 'सीन' : 'Scenes'}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {formatTimer(totalDurationSec, totalDurationSec)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {voiceMode === 'ai_tts'
-                      ? voiceBatchProgress.loading
-                        ? uiLang === 'hi'
-                          ? `AI वॉइस तैयार: ${voiceBatchProgress.ready}/${voiceBatchProgress.total}`
-                          : `AI Voice loading: ${voiceBatchProgress.ready}/${voiceBatchProgress.total}`
-                        : uiLang === 'hi'
-                          ? `AI वॉइस सिंक (${voiceBatchProgress.ready}/${story.scenes.length})`
-                          : `AI Voice synced (${voiceBatchProgress.ready}/${story.scenes.length})`
+                    {isActiveQuotes
+                      ? uiLang === 'hi'
+                        ? `इस्लामी कोट्स · ${story.scenes.length} स्लाइड्स`
+                        : `Islamic Quotes · ${story.scenes.length} Slides`
                       : uiLang === 'hi'
-                        ? 'डेमो वॉइस मोड'
-                        : 'Demo Voice Mode'}
+                        ? `इस्लामी कहानी · ${story.scenes.length} सीन`
+                        : `Islamic Story · ${story.scenes.length} Scenes`}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatTimer(totalDurationSec, totalDurationSec)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#34D399]">
+                    {uiLang === 'hi' ? 'केवल शांत संगीत' : 'Soft Music Only'}
                   </span>
                 </div>
                 <h3
@@ -1025,7 +1004,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                 </h3>
               </div>
 
-              {/* Live Aspect Ratio Switcher (Preview in 9:16 Shorts OR 16:9 Long Video!) */}
+              {/* Aspect Switcher + Save Project */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex items-center gap-1 rounded-xl border border-[#10B981]/25 bg-[#04140E] p-1">
                   <button
@@ -1056,7 +1035,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleSaveStoryProject}
+                  onClick={handleSaveProject}
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#10B981]/30 bg-[#071B14] px-3.5 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
                 >
                   {savedNotice ? (
@@ -1070,20 +1049,20 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                         ? 'सेव हो गया'
                         : 'Saved'
                       : uiLang === 'hi'
-                        ? 'प्रोजेक्ट सेव'
+                        ? 'सेव करें'
                         : 'Save'}
                   </span>
                 </button>
               </div>
             </div>
 
-            {/* Live Canvas Video Player Viewport (Adapts cleanly to 9:16 OR 16:9!) */}
+            {/* Live Canvas Video Player Viewport (Full-Screen Vertical 9:16 + 16:9) */}
             <div className="flex flex-col items-center">
               <div
-                className={`relative overflow-hidden rounded-2xl border border-[#D4AF37]/40 bg-black shadow-2xl w-full ${
+                className={`relative overflow-hidden rounded-2xl border border-[#D4AF37]/45 bg-black shadow-2xl w-full ${
                   aspectRatio === '16:9'
                     ? 'max-w-[880px] aspect-[16/9]'
-                    : 'max-w-[360px] aspect-[9/16]'
+                    : 'max-w-[380px] aspect-[9/16]'
                 }`}
               >
                 <canvas
@@ -1098,7 +1077,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                   <button
                     type="button"
                     onClick={handleTogglePlay}
-                    aria-label="Play animated story"
+                    aria-label="Play video"
                     className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors hover:bg-black/15 cursor-pointer"
                   >
                     <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F3D88B] bg-[#059669]/90 text-white shadow-xl">
@@ -1117,13 +1096,17 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                 </button>
               </div>
 
-              {/* Player Timeline & Transport Bar */}
-              <div className="mt-4 w-full max-w-[880px] space-y-3">
+              {/* Player Timeline, Transport & Music Volume Bar */}
+              <div className="mt-4 w-full max-w-[880px] space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num text-[#A7C4B8]">
                   <span>
-                    {uiLang === 'hi'
-                      ? `सीन ${currentSceneIndex + 1} / ${story.scenes.length}`
-                      : `Scene ${currentSceneIndex + 1} / ${story.scenes.length}`}
+                    {isActiveQuotes
+                      ? uiLang === 'hi'
+                        ? `कोट ${currentSceneIndex + 1} / ${story.scenes.length}`
+                        : `Quote ${currentSceneIndex + 1} / ${story.scenes.length}`
+                      : uiLang === 'hi'
+                        ? `सीन ${currentSceneIndex + 1} / ${story.scenes.length}`
+                        : `Scene ${currentSceneIndex + 1} / ${story.scenes.length}`}
                     {activeScene ? ` · ${activeScene.title}` : ''}
                   </span>
                   <span className="text-[#F3D88B]">
@@ -1132,7 +1115,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                   </span>
                 </div>
 
-                {/* Interactive Timeline Scrubber */}
+                {/* Timeline Scrubber */}
                 <input
                   type="range"
                   min={0}
@@ -1140,18 +1123,18 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                   step={0.1}
                   value={currentTime}
                   onChange={(e) => handleScrub(parseFloat(e.target.value))}
-                  aria-label="Story video timeline"
+                  aria-label="Video timeline"
                   className="w-full accent-[#D4AF37] cursor-pointer"
                 />
 
-                {/* Transport Controls: Prev, Play/Pause, Next, Restart, Fullscreen, Audio toggles */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-1 min-w-[240px] items-center gap-2">
+                {/* Playback Transport Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleJumpToScene(Math.max(0, currentSceneIndex - 1))}
                       disabled={currentSceneIndex === 0}
-                      aria-label="Previous scene"
+                      aria-label="Previous slide"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/25 bg-[#071B14] text-[#D1FAE5] hover:border-[#D4AF37] disabled:opacity-40 cursor-pointer"
                     >
                       <ChevronLeft className="h-5 w-5" />
@@ -1160,17 +1143,17 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                     <button
                       type="button"
                       onClick={handleTogglePlay}
-                      className="inline-flex h-11 flex-1 sm:flex-initial sm:min-w-[160px] items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-bold text-white hover:bg-[#10B981] whitespace-nowrap cursor-pointer"
+                      className="inline-flex h-11 min-w-[126px] items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-bold text-white hover:bg-[#10B981] cursor-pointer"
                     >
                       {isPlaying ? (
                         <>
                           <Pause className="h-4 w-4" />
-                          <span>{uiLang === 'hi' ? 'रोकें (Pause)' : 'Pause'}</span>
+                          <span>{uiLang === 'hi' ? 'रोकें' : 'Pause'}</span>
                         </>
                       ) : (
                         <>
                           <Play className="h-4 w-4 fill-current" />
-                          <span>{uiLang === 'hi' ? 'चलाएँ (Play)' : 'Play Story'}</span>
+                          <span>{uiLang === 'hi' ? 'चलाएँ' : 'Play'}</span>
                         </>
                       )}
                     </button>
@@ -1183,7 +1166,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                         )
                       }
                       disabled={currentSceneIndex >= story.scenes.length - 1}
-                      aria-label="Next scene"
+                      aria-label="Next slide"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/25 bg-[#071B14] text-[#D1FAE5] hover:border-[#D4AF37] disabled:opacity-40 cursor-pointer"
                     >
                       <ChevronRight className="h-5 w-5" />
@@ -1192,300 +1175,295 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                     <button
                       type="button"
                       onClick={handleRestart}
-                      aria-label="Restart story"
-                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#10B981]/25 bg-[#071B14] px-3.5 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#10B981]/25 bg-[#071B14] px-3.5 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
                     >
                       <RotateCcw className="h-4 w-4" />
-                      <span className="hidden sm:inline">
-                        {uiLang === 'hi' ? 'शुरू से' : 'Restart'}
-                      </span>
+                      <span>{uiLang === 'hi' ? 'शुरू से' : 'Restart'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setIsFullscreen(true)}
-                      aria-label="Full screen"
-                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#D4AF37]/40 bg-[#071B14] px-3.5 text-xs font-semibold text-[#F3D88B] hover:bg-[#0B2A1F] whitespace-nowrap cursor-pointer"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#D4AF37]/35 bg-[#0B2A1F] px-3.5 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
                     >
                       <Maximize2 className="h-4 w-4" />
-                      <span className="hidden sm:inline">
-                        {uiLang === 'hi' ? 'फुल स्क्रीन' : 'Full Screen'}
-                      </span>
+                      <span>{uiLang === 'hi' ? 'फुल स्क्रीन' : 'Full Screen'}</span>
                     </button>
                   </div>
 
-                  {/* Audio & Auto-Advance Controls */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setAutoPlay((prev) => !prev)}
-                      className={`min-h-[40px] rounded-xl border px-3 font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                        autoPlay
-                          ? 'border-[#10B981] bg-[#059669]/25 text-[#D1FAE5]'
-                          : 'border-[#10B981]/20 bg-[#071B14] text-[#6E9484]'
-                      }`}
-                    >
+                  {/* Auto-Next Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setAutoPlay((prev) => !prev)}
+                    className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold cursor-pointer ${
+                      autoPlay
+                        ? 'border-[#10B981]/40 bg-[#059669]/20 text-[#D1FAE5]'
+                        : 'border-white/15 bg-[#071B14] text-[#9CC0B0]'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>
                       {autoPlay
                         ? uiLang === 'hi'
-                          ? 'ऑटो-नेक्स्ट: ON'
-                          : 'Auto Next: ON'
+                          ? 'ऑटो-नेक्स्ट: चालू'
+                          : 'Auto-Next: On'
                         : uiLang === 'hi'
-                          ? 'ऑटो-नेक्स्ट: OFF'
-                          : 'Auto Next: OFF'}
-                    </button>
+                          ? 'ऑटो-नेक्स्ट: बंद'
+                          : 'Auto-Next: Off'}
+                    </span>
+                  </button>
+                </div>
 
+                {/* Dedicated Background Music On/Off + Smooth Volume Control Bar (ZERO Voiceover!) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#10B981]/25 bg-[#04140E] px-4 py-3">
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        const next = !voiceEnabled;
-                        setVoiceEnabled(next);
-                        restartAudioIfPlaying({ voiceEnabled: next });
-                      }}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 font-semibold whitespace-nowrap cursor-pointer ${
-                        voiceEnabled
-                          ? 'border-[#D4AF37]/50 bg-[#0B2A1F] text-[#F3D88B]'
-                          : 'border-[#10B981]/20 bg-[#071B14] text-[#6E9484]'
-                      }`}
-                    >
-                      {voiceEnabled ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
-                      <span>{uiLang === 'hi' ? 'वॉइस' : 'Voice'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !musicEnabled;
-                        setMusicEnabled(next);
-                        restartAudioIfPlaying({ musicEnabled: next });
-                      }}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 font-semibold whitespace-nowrap cursor-pointer ${
+                      onClick={() => setMusicEnabled((prev) => !prev)}
+                      className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
                         musicEnabled
                           ? 'border-[#D4AF37]/50 bg-[#0B2A1F] text-[#F3D88B]'
-                          : 'border-[#10B981]/20 bg-[#071B14] text-[#6E9484]'
+                          : 'border-white/15 bg-[#071B14] text-[#8BB3A2]'
                       }`}
                     >
-                      <Music className="h-3.5 w-3.5" />
-                      <span>{uiLang === 'hi' ? 'म्यूज़िक' : 'Music'}</span>
+                      {musicEnabled ? (
+                        <Volume2 className="h-4 w-4 text-[#34D399]" />
+                      ) : (
+                        <VolumeX className="h-4 w-4 text-rose-400" />
+                      )}
+                      <span>
+                        {musicEnabled
+                          ? uiLang === 'hi'
+                            ? 'बैकग्राउंड संगीत: चालू'
+                            : 'Background Music: On'
+                          : uiLang === 'hi'
+                            ? 'बैकग्राउंड संगीत: बंद'
+                            : 'Background Music: Off'}
+                      </span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = !sfxEnabled;
-                        setSfxEnabled(next);
-                        restartAudioIfPlaying({ sfxEnabled: next });
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#8BB3A2]">
+                      <Music className="h-3.5 w-3.5 text-[#D4AF37]" />
+                      <span>
+                        {MUSIC_MOODS.find((m) => m.id === story.musicMood)?.label[uiLang]}
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Live Music Volume Slider */}
+                  <div className="flex flex-1 min-w-[180px] max-w-[300px] items-center gap-3">
+                    <span className="text-[11px] font-semibold text-[#9CC0B0] whitespace-nowrap">
+                      {uiLang === 'hi' ? 'वॉल्यूम' : 'Volume'}
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={musicEnabled ? Math.round(musicVolume * 100) : 0}
+                      onChange={(e) => {
+                        const pct = parseInt(e.target.value, 10);
+                        setMusicVolume(pct / 100);
+                        if (pct > 0 && !musicEnabled) setMusicEnabled(true);
+                        if (pct === 0 && musicEnabled) setMusicEnabled(false);
                       }}
-                      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 font-semibold whitespace-nowrap cursor-pointer ${
-                        sfxEnabled
-                          ? 'border-[#D4AF37]/50 bg-[#0B2A1F] text-[#F3D88B]'
-                          : 'border-[#10B981]/20 bg-[#071B14] text-[#6E9484]'
-                      }`}
-                    >
-                      {sfxEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                      <span>SFX</span>
-                    </button>
+                      aria-label="Background music volume"
+                      className="w-full accent-[#10B981] cursor-pointer"
+                    />
+                    <span className="w-10 text-end font-mono-num text-xs font-bold text-[#F3D88B]">
+                      {musicEnabled ? `${Math.round(musicVolume * 100)}%` : '0%'}
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Dual Format MP4 Export Panel: 1080×1920 (9:16 Shorts) AND 1920×1080 (16:9 Long Video) */}
-          <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#04140E] p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h4 className="font-display text-base font-bold text-[#F3D88B]">
-                  {uiLang === 'hi'
-                    ? 'MP4 वीडियो एक्सपोर्ट (YouTube Shorts & Long Video)'
-                    : 'Export Complete MP4 Video (YouTube Shorts & Long Video)'}
-                </h4>
-                <p className="mt-1 text-xs text-[#9CC0B0]">
-                  {uiLang === 'hi'
-                    ? `सभी ${story.scenes.length} एनिमेटेड सीन (${formatTimer(totalDurationSec, totalDurationSec)}), कैप्शन, AI वॉइस, बैकग्राउंड ऑडियो और सिनेमैटिक ट्रांज़िशन के साथ।`
-                    : `Combines all ${story.scenes.length} animated scenes (${formatTimer(totalDurationSec, totalDurationSec)}), synced captions, narration, background audio & cinematic transitions.`}
-                </p>
-              </div>
-              {voiceBatchProgress.loading && (
-                <div className="inline-flex items-center gap-2 text-xs text-[#34D399] font-mono-num">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>
+            {/* Dedicated MP4 Export Panel (Story 9:16, Quotes 9:16, and Long Video 16:9) */}
+            <div className="rounded-xl border border-[#D4AF37]/35 bg-[#04140E] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#F3D88B]">
+                    <Film className="h-4 w-4 text-[#10B981]" />
+                    <span>
+                      {isActiveQuotes
+                        ? uiLang === 'hi'
+                          ? 'इस्लामी कोट्स MP4 वीडियो डाउनलोड करें'
+                          : 'Download Islamic Quotes MP4 Video'
+                        : uiLang === 'hi'
+                          ? 'इस्लामी स्टोरी MP4 वीडियो डाउनलोड करें'
+                          : 'Download Islamic Story MP4 Video'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#9CC0B0]">
                     {uiLang === 'hi'
-                      ? `वॉइस तैयार हो रही है: ${voiceBatchProgress.ready}/${voiceBatchProgress.total}`
-                      : `Preparing voice: ${voiceBatchProgress.ready}/${voiceBatchProgress.total}`}
-                  </span>
+                      ? `एनिमेटेड HD विज़ुअल्स, सुनहरे-सफ़ेद टेक्स्ट, इस्लामी पैटर्न, ट्रांज़िशन और शांत बैकग्राउंड संगीत के साथ (${formatTimer(totalDurationSec, totalDurationSec)})।`
+                      : `Includes animated HD visuals, golden & white text, Islamic patterns, smooth transitions & soft background music (${formatTimer(totalDurationSec, totalDurationSec)}).`}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleExportMp4('9:16')}
+                    disabled={isExporting}
+                    className="inline-flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-[#04140E] shadow-md transition-colors hover:bg-[#E8CC75] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                  >
+                    {exportingAspect === '9:16' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    <span>
+                      {isActiveQuotes
+                        ? uiLang === 'hi'
+                          ? 'कोट्स MP4 (1080×1920)'
+                          : 'Download Islamic Quotes MP4 (1080×1920)'
+                        : uiLang === 'hi'
+                          ? 'स्टोरी MP4 (1080×1920)'
+                          : 'Download Islamic Story MP4 (1080×1920)'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleExportMp4('16:9')}
+                    disabled={isExporting}
+                    className="inline-flex min-h-[46px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-[#0B2A1F] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#F3D88B] transition-colors hover:bg-[#10392B] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                  >
+                    {exportingAspect === '16:9' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Monitor className="h-4 w-4" />
+                    )}
+                    <span>
+                      {uiLang === 'hi'
+                        ? 'लॉन्ग वीडियो MP4 (1920×1080)'
+                        : 'Long Video Export (1920×1080)'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {isExporting && exportProgress && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#D1FAE5]">
+                    <span>{exportProgress.label}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono-num text-[#F3D88B]">
+                        {exportProgress.percent}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCancelExport}
+                        className="rounded-md border border-rose-500/40 bg-rose-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-900/50 cursor-pointer"
+                      >
+                        {uiLang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#0A251B]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#F3D88B] transition-all duration-150"
+                      style={{ width: `${exportProgress.percent}%` }}
+                    />
+                  </div>
                 </div>
               )}
-            </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => handleExportMp4('9:16')}
-                disabled={isExporting}
-                className="inline-flex min-h-[48px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-extrabold text-[#04140E] transition-colors hover:bg-[#E8CC75] disabled:opacity-60 whitespace-nowrap cursor-pointer"
-              >
-                {exportingAspect === '9:16' ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{exportProgress ? `${exportProgress.percent}%` : 'Exporting...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Smartphone className="h-4 w-4" />
-                    <span>
-                      {uiLang === 'hi'
-                        ? 'MP4 Shorts एक्सपोर्ट (1080×1920)'
-                        : 'Export Shorts MP4 (1080×1920)'}
-                    </span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleExportMp4('16:9')}
-                disabled={isExporting}
-                className="inline-flex min-h-[48px] flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl border border-[#D4AF37] bg-[#0B2A1F] px-5 py-2.5 text-sm font-extrabold text-[#F3D88B] transition-colors hover:bg-[#059669] hover:text-white disabled:opacity-60 whitespace-nowrap cursor-pointer"
-              >
-                {exportingAspect === '16:9' ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{exportProgress ? `${exportProgress.percent}%` : 'Exporting...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Monitor className="h-4 w-4" />
-                    <span>
-                      {uiLang === 'hi'
-                        ? 'MP4 Long Video एक्सपोर्ट (1920×1080)'
-                        : 'Export Long MP4 (1920×1080)'}
-                    </span>
-                  </>
-                )}
-              </button>
-
-              {isExporting && (
-                <button
-                  type="button"
-                  onClick={handleCancelExport}
-                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 text-xs font-semibold text-rose-200 hover:bg-rose-900/50 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                  <span>{uiLang === 'hi' ? 'रद्द करें' : 'Cancel'}</span>
-                </button>
+              {exportError && (
+                <div className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <span>{exportError}</span>
+                </div>
               )}
 
               {exportedResult && !isExporting && (
-                <button
-                  type="button"
-                  onClick={() => triggerVideoDownload(exportedResult)}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#10B981] bg-[#059669]/20 px-4 text-xs font-bold text-[#D1FAE5] hover:bg-[#059669]/35 cursor-pointer"
-                >
-                  <Download className="h-4 w-4 text-[#34D399]" />
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#10B981]/35 bg-[#059669]/15 px-3.5 py-2.5 text-xs text-[#D1FAE5]">
                   <span>
-                    {uiLang === 'hi' ? 'फिर से डाउनलोड करें' : 'Download Again'} ({exportedResult.width}×{exportedResult.height} ·{' '}
-                    {(exportedResult.blob.size / (1024 * 1024)).toFixed(2)} MB ·{' '}
-                    {exportedResult.extension.toUpperCase()})
+                    {uiLang === 'hi'
+                      ? `तैयार (${exportedResult.width}×${exportedResult.height} · ${exportedResult.durationSec}s · ${exportedResult.extension.toUpperCase()}): ${exportedResult.filename}`
+                      : `Exported (${exportedResult.width}×${exportedResult.height} · ${exportedResult.durationSec}s · ${exportedResult.extension.toUpperCase()}): ${exportedResult.filename}`}
                   </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerVideoDownload(exportedResult)}
+                    className="inline-flex items-center gap-1 font-bold text-[#F3D88B] hover:underline cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>{uiLang === 'hi' ? 'दोबारा डाउनलोड करें' : 'Download Again'}</span>
+                  </button>
+                </div>
               )}
             </div>
-
-            {isExporting && exportProgress && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-[#F3D88B]">
-                  <span>{exportProgress.label}</span>
-                  <span className="font-mono-num">{exportProgress.percent}%</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#071B14]">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#D4AF37] transition-all duration-150"
-                    style={{ width: `${exportProgress.percent}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {exportError && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                <span>{exportError}</span>
-              </div>
-            )}
           </div>
 
-          {/* Clean Viewer-Friendly Scene Chapters (NO image prompts, NO coding text!) */}
-          <div className="rounded-2xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5 space-y-3">
+          {/* Interactive Slides / Scenes Navigator (100% Viewer-Facing — Zero Prompts or Coding Text) */}
+          <div className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-sm font-bold text-[#F3D88B]">
-                {uiLang === 'hi'
-                  ? `कहानी के सभी ${story.scenes.length} एनिमेटेड सीन (प्रत्येक 5 सेकंड)`
-                  : `All ${story.scenes.length} Animated Story Scenes (5 Seconds Each)`}
+              <h4 className="font-display text-sm sm:text-base font-bold text-[#F8FAF9]">
+                {isActiveQuotes
+                  ? uiLang === 'hi'
+                    ? `सभी ${story.scenes.length} इस्लामी कोट्स (प्रत्येक ${activeSceneDurationSec} सेकंड · विज़ुअल बदलें)`
+                    : `All ${story.scenes.length} Islamic Quotes (${activeSceneDurationSec}s each · Tap to Jump or Swap Visual)`
+                  : uiLang === 'hi'
+                    ? `सभी ${story.scenes.length} एनिमेटेड सीन (प्रत्येक ${activeSceneDurationSec} सेकंड · विज़ुअल बदलें)`
+                    : `All ${story.scenes.length} Animated Scenes (${activeSceneDurationSec}s each · Tap to Jump or Swap Visual)`}
               </h4>
-              <span className="text-xs text-[#9CC0B0]">
-                {uiLang === 'hi'
-                  ? 'सीधे चलाने के लिए किसी भी सीन पर टैप करें'
-                  : 'Tap any scene to jump directly in the player'}
+              <span className="font-mono-num text-xs text-[#9CC0B0]">
+                {formatTimer(totalDurationSec, totalDurationSec)}
               </span>
             </div>
 
-            <div className="grid max-h-[540px] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid max-h-[560px] grid-cols-1 gap-3 overflow-y-auto pe-1 sm:grid-cols-2 lg:grid-cols-4">
               {story.scenes.map((scene, idx) => {
-                const isActive = idx === currentSceneIndex;
                 const asset =
                   ANIMATED_VISUAL_CATALOG[scene.visualKey] ||
                   ANIMATED_VISUAL_CATALOG.mountain_dawn;
-                const isSwapping = editingSceneIdx === idx;
+                const isCurrent = idx === currentSceneIndex;
+                const isEditing = editingSceneIdx === idx;
 
                 return (
                   <div
                     key={scene.sceneNumber}
-                    className={`rounded-xl border p-3 transition-all ${
-                      isActive
+                    className={`flex flex-col justify-between rounded-xl border p-3 transition-colors ${
+                      isCurrent
                         ? 'border-[#D4AF37] bg-[#0B2A1F]'
-                        : 'border-[#10B981]/20 bg-[#071B14] hover:border-[#D4AF37]/50'
+                        : 'border-[#10B981]/20 bg-[#04140E]'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div>
                       <button
                         type="button"
                         onClick={() => handleJumpToScene(idx)}
-                        className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg border border-[#D4AF37]/40 cursor-pointer"
+                        className="group relative mb-2.5 block w-full overflow-hidden rounded-lg border border-white/10 aspect-[16/10] cursor-pointer"
                       >
                         <img
                           src={asset.src}
-                          alt={asset.label.en}
+                          alt={asset.label[uiLang]}
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
-                        <span className="absolute bottom-0 inset-x-0 bg-black/75 py-0.5 text-center font-mono-num text-[9px] font-bold text-[#F3D88B]">
-                          {formatSceneRange(idx)}
-                        </span>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                        <div className="absolute top-2 inset-x-2 flex items-center justify-between text-[11px] font-mono-num font-bold text-[#F3D88B]">
+                          <span>
+                            {isActiveQuotes ? 'Q' : 'S'}
+                            {String(scene.sceneNumber).padStart(2, '0')}
+                          </span>
+                          <span>{formatSlideRange(idx, activeSceneDurationSec)}</span>
+                        </div>
+                        <div className="absolute bottom-2 inset-x-2 text-start text-[11px] font-semibold text-white truncate">
+                          {asset.label[uiLang]}
+                        </div>
                       </button>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleJumpToScene(idx)}
-                            className="text-left font-mono-num text-[11px] font-bold text-[#D4AF37] cursor-pointer"
-                          >
-                            {uiLang === 'hi' ? 'सीन' : 'Scene'}{' '}
-                            {String(scene.sceneNumber).padStart(2, '0')} · 5s
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingSceneIdx(isSwapping ? null : idx)}
-                            className="inline-flex items-center gap-1 rounded border border-[#10B981]/30 px-2 py-0.5 text-[10px] font-semibold text-[#34D399] hover:border-[#D4AF37] cursor-pointer"
-                          >
-                            <RefreshCw className="h-2.5 w-2.5" />
-                            <span>{uiLang === 'hi' ? 'दृश्य' : 'Scene'}</span>
-                          </button>
-                        </div>
-
+                      <button
+                        type="button"
+                        onClick={() => handleJumpToScene(idx)}
+                        className="w-full text-start cursor-pointer"
+                      >
                         <h5
                           dir={isStoryRtl ? 'rtl' : 'ltr'}
-                          className={`mt-1 text-xs font-bold text-white ${
+                          className={`text-xs font-bold text-[#F3D88B] ${
                             isStoryRtl ? 'font-urdu-output text-sm' : ''
                           }`}
                         >
@@ -1493,185 +1471,220 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                         </h5>
                         <p
                           dir={isStoryRtl ? 'rtl' : 'ltr'}
-                          className={`mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#D1FAE5] ${
-                            isStoryRtl ? 'font-urdu-output text-xs leading-loose' : ''
+                          className={`mt-1 text-xs leading-relaxed text-[#E2F3EC] ${
+                            isStoryRtl ? 'font-urdu-output text-sm' : ''
                           }`}
                         >
-                          {scene.narration}
+                          {scene.captionText}
                         </p>
-                      </div>
+                        {scene.attribution && (
+                          <p
+                            dir={isStoryRtl ? 'rtl' : 'ltr'}
+                            className={`mt-1.5 text-[11px] font-medium text-[#D4AF37] ${
+                              isStoryRtl ? 'font-urdu-output' : ''
+                            }`}
+                          >
+                            — {scene.attribution}
+                          </p>
+                        )}
+                      </button>
                     </div>
 
-                    {/* Visual Swapper across all 14 non-figurative historical scenes */}
-                    {isSwapping && (
-                      <div className="mt-3 border-t border-[#10B981]/20 pt-2.5">
-                        <div className="mb-1.5 text-[11px] font-semibold text-[#F3D88B]">
-                          {uiLang === 'hi'
-                            ? 'इस सीन के लिए ऐतिहासिक दृश्य चुनें:'
-                            : 'Choose historical visual for this scene:'}
-                        </div>
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {ANIMATED_VISUAL_LIST.map((v) => (
+                    <div className="mt-3 border-t border-[#10B981]/15 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingSceneIdx(isEditing ? null : idx)}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#34D399] hover:text-[#F3D88B] cursor-pointer"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>
+                          {isEditing
+                            ? uiLang === 'hi'
+                              ? 'विज़ुअल सूची बंद करें'
+                              : 'Close Visuals'
+                            : uiLang === 'hi'
+                              ? 'बैकग्राउंड बदलें (14 HD)'
+                              : 'Change Background (14 HD)'}
+                        </span>
+                      </button>
+
+                      {isEditing && (
+                        <div className="mt-2 grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto pe-1">
+                          {ANIMATED_VISUAL_LIST.map((vis) => (
                             <button
-                              key={v.key}
+                              key={vis.key}
                               type="button"
-                              onClick={() => {
-                                handleSwapSceneVisual(idx, v.key);
-                                setEditingSceneIdx(null);
-                              }}
-                              className={`overflow-hidden rounded-md border text-center cursor-pointer ${
-                                scene.visualKey === v.key
-                                  ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]'
-                                  : 'border-[#10B981]/25 hover:border-[#D4AF37]/60'
+                              onClick={() => handleSwapSceneVisual(idx, vis.key)}
+                              className={`rounded-md border px-2 py-1 text-[10px] font-medium text-start truncate cursor-pointer ${
+                                scene.visualKey === vis.key
+                                  ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
+                                  : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
                               }`}
-                              title={v.label[uiLang]}
                             >
-                              <img
-                                src={v.src}
-                                alt={v.label.en}
-                                referrerPolicy="no-referrer"
-                                className="h-11 w-full object-cover"
-                              />
+                              {vis.label[uiLang]}
                             </button>
                           ))}
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Respectful Islamic Authenticity Note */}
-          <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#04140E] p-4 space-y-2 text-xs">
-            <div className="flex items-center gap-2 font-bold text-[#F3D88B]">
-              <ShieldCheck className="h-4 w-4 text-[#10B981]" />
-              <span>
-                {uiLang === 'hi'
-                  ? 'इस्लामी प्रामाणिकता और स्रोत नोट'
-                  : 'Islamic Historical Authenticity Note'}
-              </span>
+          {/* Authentic Source & Scholarly Respect Footer */}
+          <div className="rounded-xl border border-[#D4AF37]/25 bg-[#04140E] p-4 space-y-2 text-xs">
+            <div className="flex items-start gap-2 text-[#D1FAE5]">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
+              <span>{story.sourceNote}</span>
             </div>
-            <p className="leading-relaxed text-[#D1FAE5]">{story.sourceNote}</p>
             {story.unverifiedNote && (
-              <p className="text-amber-200/90">{story.unverifiedNote}</p>
+              <div className="flex items-start gap-2 text-amber-200/90">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <span>{story.unverifiedNote}</span>
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Initial Empty State Guidance */}
-      {!story && !isGenerating && (
-        <div className="rounded-2xl border border-dashed border-[#D4AF37]/30 bg-[#04140E] p-6 text-center space-y-2.5">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#071B14] text-[#F3D88B]">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <h3 className="font-display text-base font-bold text-[#F8FAF9]">
-            {uiLang === 'hi'
-              ? 'ISLAMIC HISTORY AI — एनिमेटेड स्टोरी वीडियो प्लेयर'
-              : 'ISLAMIC HISTORY AI — Animated Story Video Mode'}
-          </h3>
-          <p className="mx-auto max-w-2xl text-xs leading-relaxed text-[#9CC0B0]">
-            {uiLang === 'hi'
-              ? 'विषय, सीन संख्या (4 से 30 सीन) और भाषा चुनें — ऐप अपने आप हर 5 सेकंड में बदलने वाले एनिमेटेड दृश्य, हिंदी/उर्दू/अंग्रेज़ी कैप्शन, AI वॉइस नैरेशन, बैकग्राउंड ऑडियो और 1080×1920 (Shorts) व 1920×1080 (Long) MP4 एक्सपोर्ट तैयार कर देगा।'
-              : 'Select a topic, length (4 to 30 scenes), and language — the studio automatically builds an animated video with 5-second historical scenes, smooth transitions, Hindi/Urdu/English captions, AI voice narration, ambient audio, and both 1080×1920 (9:16) and 1920×1080 (16:9) MP4 export.'}
-          </p>
-        </div>
-      )}
-
-      {/* Full Screen Cinema Preview Modal (Supports both 9:16 Vertical and 16:9 Landscape!) */}
+      {/* Full Screen Theater Modal (Vertical 9:16 & Widescreen 16:9 with Music Volume Controls) */}
       {isFullscreen && story && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 p-3 sm:p-6">
-          <div
-            className={`flex w-full items-center justify-between pb-3 text-xs text-[#F3D88B] ${
-              aspectRatio === '16:9' ? 'max-w-[960px]' : 'max-w-[440px]'
-            }`}
-          >
-            <span className="font-mono-num font-bold">
-              {uiLang === 'hi' ? 'सीन' : 'Scene'} {currentSceneIndex + 1}/{story.scenes.length} ·{' '}
-              {formatTimer(currentTime, totalDurationSec)} /{' '}
-              {formatTimer(totalDurationSec, totalDurationSec)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#071B14] px-3 font-semibold text-white hover:border-[#D4AF37] cursor-pointer"
-            >
-              <Minimize2 className="h-4 w-4" />
-              <span>{uiLang === 'hi' ? 'बंद करें' : 'Exit Full Screen'}</span>
-            </button>
-          </div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#020A07]/96 p-3 sm:p-6 backdrop-blur-md"
+        >
+          <div className="mb-3 flex w-full max-w-[960px] items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-mono-num text-xs text-[#F3D88B]">
+                {isActiveQuotes
+                  ? `Quote ${currentSceneIndex + 1} / ${story.scenes.length}`
+                  : `Scene ${currentSceneIndex + 1} / ${story.scenes.length}`}{' '}
+                · {formatTimer(currentTime, totalDurationSec)} /{' '}
+                {formatTimer(totalDurationSec, totalDurationSec)}
+              </div>
+              <div className="truncate text-sm font-bold text-white">{story.title}</div>
+            </div>
 
-          <div
-            className={`relative overflow-hidden rounded-2xl border border-[#D4AF37]/45 bg-black shadow-2xl ${
-              aspectRatio === '16:9'
-                ? 'w-full max-w-[960px] aspect-[16/9] max-h-[72vh]'
-                : 'aspect-[9/16] max-h-[74vh] w-auto'
-            }`}
-          >
-            <canvas
-              ref={fullscreenCanvasRef}
-              width={previewDims.w}
-              height={previewDims.h}
-              onClick={handleTogglePlay}
-              className="h-full w-full cursor-pointer object-contain"
-            />
-          </div>
-
-          <div
-            className={`mt-4 w-full space-y-2 ${
-              aspectRatio === '16:9' ? 'max-w-[960px]' : 'max-w-[440px]'
-            }`}
-          >
-            <input
-              type="range"
-              min={0}
-              max={totalDurationSec}
-              step={0.1}
-              value={currentTime}
-              onChange={(e) => handleScrub(parseFloat(e.target.value))}
-              aria-label="Full screen video timeline"
-              className="w-full accent-[#D4AF37] cursor-pointer"
-            />
-            <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleJumpToScene(Math.max(0, currentSceneIndex - 1))}
-                disabled={currentSceneIndex === 0}
-                aria-label="Previous scene"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/30 bg-[#071B14] text-white disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleTogglePlay}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#059669] px-5 text-sm font-bold text-white hover:bg-[#10B981] cursor-pointer"
-              >
-                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
-                <span>{isPlaying ? 'Pause' : 'Play'}</span>
-              </button>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() =>
-                  handleJumpToScene(Math.min(story.scenes.length - 1, currentSceneIndex + 1))
+                  setAspectRatio((prev) => (prev === '9:16' ? '16:9' : '9:16'))
                 }
-                disabled={currentSceneIndex >= story.scenes.length - 1}
-                aria-label="Next scene"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/30 bg-[#071B14] text-white disabled:opacity-40 cursor-pointer"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#10B981]/35 bg-[#071B14] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
               >
-                <ChevronRight className="h-5 w-5" />
+                {aspectRatio === '9:16' ? (
+                  <>
+                    <Monitor className="h-3.5 w-3.5" />
+                    <span>16:9</span>
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="h-3.5 w-3.5" />
+                    <span>9:16</span>
+                  </>
+                )}
               </button>
+
               <button
                 type="button"
-                onClick={handleRestart}
-                aria-label="Restart"
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#071B14] text-[#F3D88B] cursor-pointer"
+                onClick={() => setIsFullscreen(false)}
+                aria-label="Exit full screen"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF37]/50 bg-[#071B14] text-[#F3D88B] hover:bg-[#0B2A1F] cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
+          </div>
+
+          <div
+            className={`relative flex-1 min-h-0 flex items-center justify-center w-full ${
+              aspectRatio === '16:9' ? 'max-w-[960px]' : 'max-w-[440px]'
+            }`}
+          >
+            <div
+              className={`relative overflow-hidden rounded-2xl border border-[#D4AF37]/50 bg-black shadow-2xl max-h-full ${
+                aspectRatio === '16:9'
+                  ? 'w-full aspect-[16/9]'
+                  : 'h-full max-h-[75vh] aspect-[9/16]'
+              }`}
+            >
+              <canvas
+                ref={fullscreenCanvasRef}
+                width={previewDims.w}
+                height={previewDims.h}
+                onClick={handleTogglePlay}
+                className="h-full w-full cursor-pointer object-contain"
+              />
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 w-full max-w-[780px]">
+            <button
+              type="button"
+              onClick={() => handleJumpToScene(Math.max(0, currentSceneIndex - 1))}
+              disabled={currentSceneIndex === 0}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/30 bg-[#071B14] text-white disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePlay}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#059669] px-6 text-sm font-bold text-white hover:bg-[#10B981] cursor-pointer"
+            >
+              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+              <span>
+                {isPlaying
+                  ? uiLang === 'hi'
+                    ? 'रोकें'
+                    : 'Pause'
+                  : uiLang === 'hi'
+                    ? 'चलाएँ'
+                    : 'Play'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleJumpToScene(Math.min(story.scenes.length - 1, currentSceneIndex + 1))
+              }
+              disabled={currentSceneIndex >= story.scenes.length - 1}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#10B981]/30 bg-[#071B14] text-white disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#10B981]/30 bg-[#071B14] px-4 text-xs font-semibold text-[#D1FAE5] cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>{uiLang === 'hi' ? 'शुरू से' : 'Restart'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMusicEnabled((prev) => !prev)}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold cursor-pointer ${
+                musicEnabled
+                  ? 'border-[#D4AF37]/45 bg-[#0B2A1F] text-[#F3D88B]'
+                  : 'border-white/15 bg-[#071B14] text-[#8BB3A2]'
+              }`}
+            >
+              {musicEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              <span>{musicEnabled ? `${Math.round(musicVolume * 100)}%` : 'Muted'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(false)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#D4AF37]/40 bg-[#0B2A1F] px-4 text-xs font-semibold text-[#F3D88B] cursor-pointer"
+            >
+              <Minimize2 className="h-4 w-4" />
+              <span>{uiLang === 'hi' ? 'बाहर निकलें' : 'Exit'}</span>
+            </button>
           </div>
         </div>
       )}

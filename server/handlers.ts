@@ -54,7 +54,6 @@ export function handleHealth(): HandlerResult {
         '/api/growth',
         '/api/islamic',
         '/api/shorts-story',
-        '/api/shorts-voice',
       ],
     },
   };

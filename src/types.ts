@@ -190,9 +190,11 @@ export type AnimatedVisualKey =
   | 'historic_harbor'
   | 'turquoise_dome';
 
+export type AnimatedContentMode = 'story' | 'quotes';
+
 export type AnimatedAspectRatio = '9:16' | '16:9';
 
-export type AnimatedSceneCount = 4 | 12 | 20 | 24 | 30;
+export type AnimatedSceneCount = 4 | 8 | 12 | 20 | 24 | 30;
 
 export type AnimatedCameraMotion =
   | 'zoom_in'
@@ -221,10 +223,11 @@ export type AnimatedMusicMood =
 
 export interface AnimatedShortScene {
   sceneNumber: number;
-  durationSec: 5;
+  durationSec: number;
   title: string;
-  narration: string;
+  captionText: string;
   captionLines: string[];
+  attribution?: string;
   visualKey: AnimatedVisualKey;
   cameraMotion: AnimatedCameraMotion;
   transition: AnimatedTransitionType;
@@ -233,28 +236,17 @@ export interface AnimatedShortScene {
 }
 
 export interface AnimatedShortStory {
+  contentMode: AnimatedContentMode;
   topic: string;
   language: OutputLanguage;
   title: string;
   sceneCount?: number;
+  sceneDurationSec: number;
   totalDurationSec: number;
   musicMood: AnimatedMusicMood;
   sourceNote: string;
   unverifiedNote: string;
   scenes: AnimatedShortScene[];
   demoMode?: boolean;
-  demoNotice?: string;
-}
-
-export interface ShortsVoiceClip {
-  sceneNumber: number;
-  mimeType: string;
-  audioBase64: string;
-}
-
-export interface ShortsVoiceResponse {
-  voiceMode: 'ai_tts' | 'demo';
-  language: OutputLanguage;
-  clips: ShortsVoiceClip[];
   demoNotice?: string;
 }

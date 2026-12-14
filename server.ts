@@ -9,7 +9,7 @@ import {
   handleIslamic,
   handleSeo,
 } from './server/handlers';
-import { handleShortsStory, handleShortsVoice } from './server/shortsHandler';
+import { handleShortsStory } from './server/shortsHandler';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,11 +53,6 @@ app.post('/api/islamic', async (req, res) => {
 
 app.post('/api/shorts-story', async (req, res) => {
   const result = await handleShortsStory(req.body);
-  res.status(result.status).json(result.body);
-});
-
-app.post('/api/shorts-voice', async (req, res) => {
-  const result = await handleShortsVoice(req.body);
   res.status(result.status).json(result.body);
 });
 

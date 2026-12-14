@@ -2,10 +2,8 @@ import { Type } from '@google/genai';
 import {
   formatGeminiError,
   GEMINI_MODEL_NAME,
-  GEMINI_TTS_MODEL_NAME,
   generateWithRetry,
   getGeminiClient,
-  getGeminiTtsClient,
   logGeminiHandlerError,
   parseModelJson,
 } from './geminiService';
@@ -29,6 +27,7 @@ const VALID_VISUAL_KEYS = [
 ] as const;
 
 type VisualKey = (typeof VALID_VISUAL_KEYS)[number];
+type ContentMode = 'story' | 'quotes';
 
 const VALID_CAMERA_MOTIONS = [
   'zoom_in',
@@ -77,9 +76,11 @@ function resolveLanguageLabel(lang: OutputLangCode): string {
 
 interface DemoBeatTemplate {
   title: string;
-  narration: (topic: string) => string;
+  captionText: (topic: string) => string;
   captions: (topic: string) => [string, string];
+  attribution?: string;
   visualKey: VisualKey;
+  tags?: string[];
 }
 
 function getDemoStoryBank(language: OutputLangCode): DemoBeatTemplate[] {
@@ -87,121 +88,121 @@ function getDemoStoryBank(language: OutputLangCode): DemoBeatTemplate[] {
     return [
       {
         title: 'ऐतिहासिक भोर',
-        narration: (t) => `इस्लामी इतिहास में ${t} सब्र, ईमान और सच्चाई की एक अमर दास्तान है।`,
+        captionText: (t) => `इस्लामी इतिहास में ${t} सब्र, ईमान और सच्चाई की एक अमर दास्तान है।`,
         captions: (t) => [t.slice(0, 38), 'सब्र और ईमान की अमर दास्तान'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'समय और परिस्थिति',
-        narration: () => 'उस दौर के कठिन हालात ने सच्चे विश्वासियों के धैर्य और संकल्प की परीक्षा ली।',
+        captionText: () => 'उस दौर के कठिन हालात ने सच्चे विश्वासियों के धैर्य और संकल्प की परीक्षा ली।',
         captions: () => ['कठिन हालात में धैर्य और', 'अटूट संकल्प की ऐतिहासिक परीक्षा'],
         visualKey: 'caravan_dunes',
       },
       {
         title: 'प्रामाणिक स्रोत',
-        narration: () => 'सच्चे इतिहासकार इसे क़ुरआन, सहीह हदीस और सीरत के प्रामाणिक संदर्भों से समझते हैं।',
+        captionText: () => 'सच्चा इतिहास क़ुरआन, सहीह हदीस और सीरत के प्रामाणिक संदर्भों से समझा जाता है।',
         captions: () => ['क़ुरआन, सहीह हदीस और सीरत के', 'प्रामाणिक संदर्भों से सच्चा इतिहास'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'सलाह और मशवरा',
-        narration: () => 'हर बड़े क़दम से पहले आपसी मशवरा, अमानतदारी और हिकमत को सबसे ऊपर रखा गया।',
+        captionText: () => 'हर बड़े क़दम से पहले आपसी मशवरा, अमानतदारी और हिकमत को सबसे ऊपर रखा गया।',
         captions: () => ['आपसी मशवरा और हिकमत', 'हर बड़े फ़ैसले की नींव'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'मदीना की शांति',
-        narration: () => 'मदीना के शांत बाग़ों में भाईचारे, सहयोग और आपसी सम्मान की नई नींव रखी गई।',
+        captionText: () => 'मदीना के शांत बाग़ों में भाईचारे, सहयोग और आपसी सम्मान की नई नींव रखी गई।',
         captions: () => ['भाईचारे और सहयोग की', 'ऐतिहासिक नींव मदीना में'],
         visualKey: 'madinah_palms',
       },
       {
         title: 'अल्लाह पर भरोसा',
-        narration: () => 'कम साधनों के बावजूद सच्चे तवक्कुल और दुआ ने दिलों को बेमिसाल ताक़त दी।',
+        captionText: () => 'कम साधनों के बावजूद सच्चे तवक्कुल और दुआ ने दिलों को बेमिसाल ताक़त दी।',
         captions: () => ['कम साधनों में भी सच्चा तवक्कुल', 'और दुआ की बेमिसाल शक्ति'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'सफ़र और संघर्ष',
-        narration: () => 'रेगिस्तानी रास्तों और लंबी यात्राओं ने अद्भुत अनुशासन और एकता को जन्म दिया।',
+        captionText: () => 'रेगिस्तानी रास्तों और लंबी यात्राओं ने अद्भुत अनुशासन और एकता को जन्म दिया।',
         captions: () => ['कठिन रास्तों पर अद्भुत', 'अनुशासन और एकता का परिचय'],
         visualKey: 'desert_oasis',
       },
       {
         title: 'न्याय और करुणा',
-        narration: () => 'इस्लामी नेतृत्व की पहचान हमेशा इंसाफ़, रहमदिली और ज़िम्मेदारी से होती रही है।',
+        captionText: () => 'इस्लामी नेतृत्व की पहचान हमेशा इंसाफ़, रहमदिली और ज़िम्मेदारी से होती रही है।',
         captions: () => ['इंसाफ़, रहमदिली और ज़िम्मेदारी', 'सच्चे नेतृत्व की पहचान'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'इल्म की रोशनी',
-        narration: () => 'इल्म और तहक़ीक़ की इस परंपरा ने पूरी दुनिया के लिए ज्ञान के नए दरवाज़े खोले।',
+        captionText: () => 'इल्म और तहक़ीक़ की परंपरा ने पूरी दुनिया के लिए ज्ञान के नए दरवाज़े खोले।',
         captions: () => ['इल्म और तहक़ीक़ की रोशनी', 'पूरी दुनिया के लिए मार्गदर्शन'],
         visualKey: 'house_of_wisdom',
       },
       {
         title: 'सितारों और विज्ञान की खोज',
-        narration: () => 'इस्लामी विद्वानों ने खगोल, गणित और चिकित्सा में सत्य की खोज को इबादत की तरह अपनाया।',
+        captionText: () => 'इस्लामी विद्वानों ने खगोल, गणित और चिकित्सा में सत्य की खोज को आगे बढ़ाया।',
         captions: () => ['खगोल, गणित और विज्ञान में', 'विद्वानों का अमर योगदान'],
         visualKey: 'observatory_dome',
       },
       {
         title: 'वास्तुकला और सौंदर्य',
-        narration: () => 'सभ्यता के हर दौर में मस्जिदों और आंगनों ने शांति, सलीक़े और सौंदर्य का संदेश दिया।',
+        captionText: () => 'सभ्यता के हर दौर में मस्जिदों और आंगनों ने शांति, सलीक़े और सौंदर्य का संदेश दिया।',
         captions: () => ['शांति, सलीक़े और सौंदर्य की', 'अद्वितीय ऐतिहासिक विरासत'],
         visualKey: 'andalusia_arches',
       },
       {
         title: 'व्यापार और ईमानदारी',
-        narration: () => 'समुद्री और थल मार्गों पर मुस्लिम व्यापारियों की सच्चाई से विश्वास का रिश्ता बना।',
+        captionText: () => 'समुद्री और थल मार्गों पर मुस्लिम व्यापारियों की सच्चाई से विश्वास का रिश्ता बना।',
         captions: () => ['व्यापार में ईमानदारी और सच्चाई', 'दिलों को जीतने का ज़रिया'],
         visualKey: 'historic_harbor',
       },
       {
         title: 'अटूट एकता',
-        narration: () => 'रंग, भाषा और क्षेत्र से ऊपर उठकर इंसानियत और भाईचारे को सम्मान दिया गया।',
+        captionText: () => 'रंग, भाषा और क्षेत्र से ऊपर उठकर इंसानियत और भाईचारे को सम्मान दिया गया।',
         captions: () => ['इंसानियत और भाईचारा', 'हर भेदभाव से ऊपर'],
         visualKey: 'emerald_arch',
       },
       {
         title: 'निर्णायक मोड़',
-        narration: (t) => `${t} ने आने वाली पीढ़ियों को सिखाया कि सच्चाई हमेशा टिकी रहती है।`,
+        captionText: (t) => `${t} ने आने वाली पीढ़ियों को सिखाया कि सच्चाई हमेशा टिकी रहती है।`,
         captions: () => ['निर्णायक मोड़ ने सिखाया', 'सच्चाई हमेशा अमर रहती है'],
         visualKey: 'golden_citadel',
       },
       {
         title: 'क्षमा और उदारता',
-        narration: () => 'शक्ति मिलने के बाद भी माफ़ी और नरमी का रास्ता चुनना सबसे बड़ी महानता है।',
+        captionText: () => 'शक्ति मिलने के बाद भी माफ़ी और नरमी का रास्ता चुनना सबसे बड़ी महानता है।',
         captions: () => ['शक्ति के बाद भी माफ़ी', 'और उदारता की सर्वोच्च मिसाल'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'सच्चा चरित्र',
-        narration: () => 'अच्छे अख़लाक़, वचन निभाना और कमज़ोरों की मदद करना हर युग की सबसे बड़ी जीत है।',
+        captionText: () => 'अच्छे अख़लाक़, वचन निभाना और कमज़ोरों की मदद करना हर युग की सबसे बड़ी जीत है।',
         captions: () => ['अच्छे अख़लाक़ और वचन निभाना', 'हर दौर की सबसे बड़ी जीत'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'इतिहास की अमानत',
-        narration: () => 'प्रामाणिक इतिहास को बिना मिलावट अगली पीढ़ी तक पहुँचाना हमारी साझा ज़िम्मेदारी है।',
+        captionText: () => 'प्रामाणिक इतिहास को बिना मिलावट अगली पीढ़ी तक पहुँचाना हमारी साझा ज़िम्मेदारी है।',
         captions: () => ['प्रामाणिक इतिहास की अमानत', 'अगली पीढ़ी तक सच्चा संदेश'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'आत्मचिंतन का पल',
-        narration: () => 'इतिहास केवल सुनने के लिए नहीं, बल्कि अपने किरदार को बेहतर बनाने का आईना है।',
+        captionText: () => 'इतिहास केवल पढ़ने के लिए नहीं, बल्कि अपने किरदार को बेहतर बनाने का आईना है।',
         captions: () => ['इतिहास केवल कहानी नहीं', 'किरदार सँवारने का आईना है'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'उम्मीद और दुआ',
-        narration: () => 'अल्लाह हमें सच्चे इल्म, सब्र, इंसाफ़ और उम्मत की भलाई के रास्ते पर चलाए।',
+        captionText: () => 'अल्लाह हमें सच्चे इल्म, सब्र, इंसाफ़ और उम्मत की भलाई के रास्ते पर चलाए।',
         captions: () => ['सच्चे इल्म, सब्र और इंसाफ़ की', 'दिल से दुआ और संकल्प'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'आज का सबक़',
-        narration: () => 'आइए इल्म, इंसाफ़ और अच्छे अख़लाक़ को अपनी रोज़मर्रा की ज़िंदगी में अपनाएँ।',
+        captionText: () => 'आइए इल्म, इंसाफ़ और अच्छे अख़लाक़ को अपनी रोज़मर्रा की ज़िंदगी में अपनाएँ।',
         captions: () => ['इल्म, इंसाफ़ और अच्छे अख़लाक़', 'प्रामाणिक इतिहास को शेयर करें'],
         visualKey: 'golden_citadel',
       },
@@ -212,121 +213,121 @@ function getDemoStoryBank(language: OutputLangCode): DemoBeatTemplate[] {
     return [
       {
         title: 'تاریخی آغاز',
-        narration: (t) => `اسلامی تاریخ میں ${t} صبر، حکمت اور توکل کی ایک روشن مثال ہے۔`,
+        captionText: (t) => `اسلامی تاریخ میں ${t} صبر، حکمت اور توکل کی ایک روشن مثال ہے۔`,
         captions: (t) => [t.slice(0, 38), 'صبر اور حکمت کی روشن مثال'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'تاریخی پس منظر',
-        narration: () => 'اس دور کے کٹھن حالات نے اہلِ ایمان کے عزم اور استقامت کا امتحان لیا۔',
+        captionText: () => 'اس دور کے کٹھن حالات نے اہلِ ایمان کے عزم اور استقامت کا امتحان لیا۔',
         captions: () => ['کٹھن حالات میں عزم اور', 'استقامت کا عظیم امتحان'],
         visualKey: 'caravan_dunes',
       },
       {
         title: 'مستند حوالہ',
-        narration: () => 'مستند تاریخ کو ہمیشہ قرآن، صحیح احادیث اور کتبِ سیرت کی روشنی میں بیان کیا جاتا ہے۔',
+        captionText: () => 'مستند تاریخ کو ہمیشہ قرآن، صحیح احادیث اور کتبِ سیرت کی روشنی میں بیان کیا جاتا ہے۔',
         captions: () => ['قرآن، صحیح احادیث اور کتبِ سیرت', 'کی روشنی میں مستند بیان'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'باہمی مشاورت',
-        narration: () => 'ہر اہم مرحلے پر مشاورت، دیانت داری اور حکمت کو اولیت دی گئی۔',
+        captionText: () => 'ہر اہم مرحلے پر مشاورت، دیانت داری اور حکمت کو اولیت دی گئی۔',
         captions: () => ['مشاورت اور حکمت', 'ہر بڑے فیصلے کی بنیاد'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'مدینہ کی اخوت',
-        narration: () => 'مدینہ منورہ کے پُرسکون ماحول میں اخوت، ایثار اور بھائی چارے کی تاریخ رقم ہوئی۔',
+        captionText: () => 'مدینہ منورہ کے پُرسکون ماحول میں اخوت، ایثار اور بھائی چارے کی تاریخ رقم ہوئی۔',
         captions: () => ['مدینہ میں اخوت، ایثار اور', 'بھائی چارے کی لازوال مثال'],
         visualKey: 'madinah_palms',
       },
       {
         title: 'اللہ پر توکل',
-        narration: () => 'محدود وسائل کے باوجود سچے توکل اور دعا نے دلوں کو غیر معمولی قوت بخشی۔',
+        captionText: () => 'محدود وسائل کے باوجود سچے توکل اور دعا نے دلوں کو غیر معمولی قوت بخشی۔',
         captions: () => ['سچا توکل اور دعا', 'مومن کی سب سے بڑی طاقت'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'عزم اور سفر',
-        narration: () => 'صحرا کے طویل راستوں نے نظم و ضبط، قربانی اور اتحاد کا سبق دیا۔',
+        captionText: () => 'صحرا کے طویل راستوں نے نظم و ضبط، قربانی اور اتحاد کا سبق دیا۔',
         captions: () => ['کٹھن راستوں پر نظم و ضبط', 'اور اتحاد کی روشن علامت'],
         visualKey: 'desert_oasis',
       },
       {
         title: 'عدل و انصاف',
-        narration: () => 'اسلامی قیادت کا اصل معیار ہمیشہ عدل، رحم دلی اور امانت داری رہا ہے۔',
+        captionText: () => 'اسلامی قیادت کا اصل معیار ہمیشہ عدل، رحم دلی اور امانت داری رہا ہے۔',
         captions: () => ['عدل، رحم دلی اور امانت داری', 'حقیقی قیادت کی پہچان'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'علم کا عروج',
-        narration: () => 'علم و تحقیق کی اس روایت نے پوری انسانیت کے لیے ترقی کے نئے دروازے کھولے۔',
+        captionText: () => 'علم و تحقیق کی اس روایت نے پوری انسانیت کے لیے ترقی کے نئے دروازے کھولے۔',
         captions: () => ['علم و تحقیق کی روشنی', 'پوری انسانیت کے لیے رہنمائی'],
         visualKey: 'house_of_wisdom',
       },
       {
         title: 'سائنس اور فلکیات',
-        narration: () => 'مسلمان سائنس دانوں نے فلکیات، ریاضی اور طب میں بے مثال خدمات انجام دیں۔',
+        captionText: () => 'مسلمان سائنس دانوں نے فلکیات، ریاضی اور طب میں بے مثال خدمات انجام دیں۔',
         captions: () => ['فلکیات، ریاضی اور طب میں', 'مسلمان علماء کی عظیم خدمات'],
         visualKey: 'observatory_dome',
       },
       {
         title: 'تہذیب اور فنِ تعمیر',
-        narration: () => 'مساجد اور علمی مراکز نے ہر زمانے میں سکون، وقار اور تہذیب کا پیغام دیا۔',
+        captionText: () => 'مساجد اور علمی مراکز نے ہر زمانے میں سکون، وقار اور تہذیب کا پیغام دیا۔',
         captions: () => ['سکون، وقار اور اسلامی تہذیب کا', 'لازوال تاریخی ورثہ'],
         visualKey: 'andalusia_arches',
       },
       {
         title: 'تجارت اور دیانت',
-        narration: () => 'بحری اور بری راستوں پر دیانت دار تجارت نے دنیا بھر میں اعتماد قائم کیا۔',
+        captionText: () => 'بحری اور بری راستوں پر دیانت دار تجارت نے دنیا بھر میں اعتماد قائم کیا۔',
         captions: () => ['تجارت میں سچائی اور دیانت', 'دلوں کو جیتنے کا ذریعہ'],
         visualKey: 'historic_harbor',
       },
       {
         title: 'انسانی مساوات',
-        narration: () => 'رنگ و نسل سے بالاتر ہو کر تقویٰ اور حسنِ اخلاق کو اصل شرف قرار دیا گیا۔',
+        captionText: () => 'رنگ و نسل سے بالاتر ہو کر تقویٰ اور حسنِ اخلاق کو اصل شرف قرار دیا گیا۔',
         captions: () => ['تقویٰ اور حسنِ اخلاق ہی', 'اصل انسانی شرف ہے'],
         visualKey: 'emerald_arch',
       },
       {
         title: 'فیصلہ کن موڑ',
-        narration: (t) => `${t} نے آنے والی نسلوں کو سکھایا کہ حق ہمیشہ غالب رہتا ہے۔`,
+        captionText: (t) => `${t} نے آنے والی نسلوں کو سکھایا کہ حق ہمیشہ غالب رہتا ہے۔`,
         captions: () => ['فیصلہ کن موڑ کا سبق', 'حق اور سچائی ہمیشہ قائم ہے'],
         visualKey: 'golden_citadel',
       },
       {
         title: 'عفو و درگزر',
-        narration: () => 'اقتدار اور قدرت کے باوجود معافی اور نرمی اختیار کرنا سب سے بڑا کمال ہے۔',
+        captionText: () => 'اقتدار اور قدرت کے باوجود معافی اور نرمی اختیار کرنا سب سے بڑا کمال ہے۔',
         captions: () => ['قدرت کے باوجود عفو و درگزر', 'اسلامی تاریخ کا سنہرا باب'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'حسنِ کردار',
-        narration: () => 'وعدہ وفائی، سچائی اور کمزوروں کی مدد ہر عہد کی سب سے بڑی کامیابی ہے۔',
+        captionText: () => 'وعدہ وفائی، سچائی اور کمزوروں کی مدد ہر عہد کی سب سے بڑی کامیابی ہے۔',
         captions: () => ['وعدہ وفائی اور سچائی', 'ہر دور کی اصل کامیابی'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'تاریخ کی امانت',
-        narration: () => 'مستند اسلامی تاریخ کو صحیح حوالوں کے ساتھ اگلی نسل تک پہنچانا ہماری ذمہ داری ہے۔',
+        captionText: () => 'مستند اسلامی تاریخ کو صحیح حوالوں کے ساتھ اگلی نسل تک پہنچانا ہماری ذمہ داری ہے۔',
         captions: () => ['مستند تاریخ کی حفاظت', 'ہماری مشترکہ ذمہ داری'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'غور و فکر',
-        narration: () => 'تاریخ صرف ماضی کی کہانی نہیں بلکہ اپنے کردار کی اصلاح کا آئینہ ہے۔',
+        captionText: () => 'تاریخ صرف ماضی کی کہانی نہیں بلکہ اپنے کردار کی اصلاح کا آئینہ ہے۔',
         captions: () => ['تاریخ اپنے کردار کی اصلاح کا', 'ایک روشن آئینہ ہے'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'دعا اور امید',
-        narration: () => 'اللہ تعالیٰ ہمیں علمِ نافع، صبر، عدل اور حسنِ اخلاق کی توفیق عطا فرمائے۔',
+        captionText: () => 'اللہ تعالیٰ ہمیں علمِ نافع، صبر، عدل اور حسنِ اخلاق کی توفیق عطا فرمائے۔',
         captions: () => ['علمِ نافع، صبر اور عدل کی', 'خلوصِ دل سے دعا'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'عملی پیغام',
-        narration: () => 'آئیے علم، عدل اور حسنِ اخلاق کو اپنی زندگی کا حصہ بنائیں۔',
+        captionText: () => 'آئیے علم، عدل اور حسنِ اخلاق کو اپنی زندگی کا حصہ بنائیں۔',
         captions: () => ['علم، عدل اور حسنِ اخلاق اپنائیں', 'مستند اسلامی تاریخ شیئر کریں'],
         visualKey: 'golden_citadel',
       },
@@ -337,121 +338,121 @@ function getDemoStoryBank(language: OutputLangCode): DemoBeatTemplate[] {
     return [
       {
         title: 'Historical Dawn',
-        narration: (t) => `Islamic history mein ${t} sabr, hikmat aur yaqeen ki ek azim misaal hai.`,
+        captionText: (t) => `Islamic history mein ${t} sabr, hikmat aur yaqeen ki ek azim misaal hai.`,
         captions: (t) => [t.slice(0, 38), 'Sabr aur Yaqeen ki Azim Misaal'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'The Context',
-        narration: () => 'Us daur ke mushkil halaat ne sachai aur himmat ka bada imtihaan liya.',
+        captionText: () => 'Us daur ke mushkil halaat ne sachai aur himmat ka bada imtihaan liya.',
         captions: () => ['Mushkil halaat mein sachai aur', 'himmat ka itihasik imtihaan'],
         visualKey: 'caravan_dunes',
       },
       {
         title: 'Authentic Sources',
-        narration: () => 'Sacche historians hamesha Quran, Sahih Hadith aur classical Seerah ko alag pehchante hain.',
+        captionText: () => 'Sacche historians hamesha Quran, Sahih Hadith aur classical Seerah ko alag pehchante hain.',
         captions: () => ['Quran, Sahih Hadith aur Seerah', 'Verified Historical Context'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'Wisdom & Consultation',
-        narration: () => 'Har bade faisle se pehle mashwara, amanatdari aur hikmat ko sabse upar rakha gaya.',
+        captionText: () => 'Har bade faisle se pehle mashwara, amanatdari aur hikmat ko sabse upar rakha gaya.',
         captions: () => ['Mashwara aur Hikmat', 'Har Bade Faisle ki Buniyaad'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'Brotherhood in Madinah',
-        narration: () => 'Madinah ke sukoon bhare baaghon mein bhaichare aur madad ki nayi misaal qayam hui.',
+        captionText: () => 'Madinah ke sukoon bhare baaghon mein bhaichare aur madad ki nayi misaal qayam hui.',
         captions: () => ['Madinah mein Bhaichare aur', 'Ekta ki Azim Misaal'],
         visualKey: 'madinah_palms',
       },
       {
         title: 'Trust in Allah',
-        narration: () => 'Kam wasail ke bawajood sacche tawakkul aur dua ne dilon ko nayi taaqat di.',
+        captionText: () => 'Kam wasail ke bawajood sacche tawakkul aur dua ne dilon ko nayi taaqat di.',
         captions: () => ['Saccha Tawakkul aur Dua', 'Dilon ki Sabse Badi Taaqat'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'The Journey',
-        narration: () => 'Registani raaston aur lambe safar ne discipline aur ittehad ko mazboot banaya.',
+        captionText: () => 'Registani raaston aur lambe safar ne discipline aur ittehad ko mazboot banaya.',
         captions: () => ['Safar aur Sangharsh ne', 'Ittehad ko Mazboot Banaya'],
         visualKey: 'desert_oasis',
       },
       {
         title: 'Justice & Mercy',
-        narration: () => 'Islamic leadership ki pehchan hamesha insaaf, rahmadili aur zimmedari se hui.',
+        captionText: () => 'Islamic leadership ki pehchan hamesha insaaf, rahmadili aur zimmedari se hui.',
         captions: () => ['Insaaf aur Rahmadili', 'Sacchi Leadership ki Pehchan'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'Age of Knowledge',
-        narration: () => 'Ilm aur tehqeeq ki is riwayat ne poori duniya ke liye gyan ke darwaze khole.',
+        captionText: () => 'Ilm aur tehqeeq ki is riwayat ne poori duniya ke liye gyan ke darwaze khole.',
         captions: () => ['Ilm aur Tehqeeq ki Roshni', 'Poori Duniya ke Liye'],
         visualKey: 'house_of_wisdom',
       },
       {
         title: 'Stars & Discovery',
-        narration: () => 'Islamic scholars ne astronomy, math aur medicine mein yaadgaar khidmat ki.',
+        captionText: () => 'Islamic scholars ne astronomy, math aur medicine mein yaadgaar khidmat ki.',
         captions: () => ['Astronomy aur Science mein', 'Scholars ka Yaadgaar Yogdan'],
         visualKey: 'observatory_dome',
       },
       {
         title: 'Civilization & Grace',
-        narration: () => 'Masjidon aur aanganon ne har daur mein sukoon aur tehzeeb ka paigham diya.',
+        captionText: () => 'Masjidon aur aanganon ne har daur mein sukoon aur tehzeeb ka paigham diya.',
         captions: () => ['Sukoon aur Tehzeeb ki', 'Sunehri Virasat'],
         visualKey: 'andalusia_arches',
       },
       {
         title: 'Honest Trade',
-        narration: () => 'Samundari aur zameeni raaston par imaandari ne duniya bhar mein bharosa jeeta.',
+        captionText: () => 'Samundari aur zameeni raaston par imaandari ne duniya bhar mein bharosa jeeta.',
         captions: () => ['Imaandari aur Sachai se', 'Duniya Bhar mein Bharosa'],
         visualKey: 'historic_harbor',
       },
       {
         title: 'Human Dignity',
-        narration: () => 'Rang aur nasl se upar uthkar insaniyat aur acche akhlaq ko izzat di gayi.',
+        captionText: () => 'Rang aur nasl se upar uthkar insaniyat aur acche akhlaq ko izzat di gayi.',
         captions: () => ['Insaniyat aur Acche Akhlaq', 'Sabse Badi Izzat'],
         visualKey: 'emerald_arch',
       },
       {
         title: 'Turning Point',
-        narration: (t) => `${t} ne aane wali naslon ko dikhaya ki haq hamesha qayam rehta hai.`,
+        captionText: (t) => `${t} ne aane wali naslon ko dikhaya ki haq hamesha qayam rehta hai.`,
         captions: () => ['Turning Point ka Sabaq', 'Haq Hamesha Qayam Rehta Hai'],
         visualKey: 'golden_citadel',
       },
       {
         title: 'Forgiveness & Strength',
-        narration: () => 'Taaqat milne ke baad bhi maafi aur narmi chunna sabse badi bulandi hai.',
+        captionText: () => 'Taaqat milne ke baad bhi maafi aur narmi chunna sabse badi bulandi hai.',
         captions: () => ['Taaqat ke Baad bhi Maafi', 'Sabse Badi Bulandi'],
         visualKey: 'courtyard_sanctuary',
       },
       {
         title: 'Noble Character',
-        narration: () => 'Wada nibhana, sach bolna aur kamzoron ki madad karna har daur ki jeet hai.',
+        captionText: () => 'Wada nibhana, sach bolna aur kamzoron ki madad karna har daur ki jeet hai.',
         captions: () => ['Wada Nibhana aur Sachai', 'Har Daur ki Sabse Badi Jeet'],
         visualKey: 'lantern_hall',
       },
       {
         title: 'Preserving Truth',
-        narration: () => 'Authentic history ko bina milawat aage badhana hum sabki zimmedari hai.',
+        captionText: () => 'Authentic history ko bina milawat aage badhana hum sabki zimmedari hai.',
         captions: () => ['Authentic History ki Amanat', 'Agli Peedhi tak Saccha Paigham'],
         visualKey: 'manuscript_desk',
       },
       {
         title: 'Reflection',
-        narration: () => 'History sirf sunne ki kahani nahi balki apna kirdaar sanwarne ka aaina hai.',
+        captionText: () => 'History sirf padhne ki kahani nahi balki apna kirdaar sanwarne ka aaina hai.',
         captions: () => ['History Sirf Kahani Nahi', 'Kirdaar Sanwarne ka Aaina'],
         visualKey: 'mountain_dawn',
       },
       {
         title: 'Prayer & Hope',
-        narration: () => 'Allah humein saccha ilm, sabr, insaaf aur behtareen akhlaq ata farmaye.',
+        captionText: () => 'Allah humein saccha ilm, sabr, insaaf aur behtareen akhlaq ata farmaye.',
         captions: () => ['Saccha Ilm, Sabr aur Insaaf', 'Dil se Dua aur Sankalp'],
         visualKey: 'turquoise_dome',
       },
       {
         title: 'Timeless Lesson',
-        narration: () => 'Aaiye ilm, insaaf aur behtareen akhlaq ko apni roz ki zindagi mein laayein.',
+        captionText: () => 'Aaiye ilm, insaaf aur behtareen akhlaq ko apni roz ki zindagi mein laayein.',
         captions: () => ['Ilm, Insaaf aur Behtareen Akhlaq', 'Share Authentic Islamic History'],
         visualKey: 'golden_citadel',
       },
@@ -461,153 +462,653 @@ function getDemoStoryBank(language: OutputLangCode): DemoBeatTemplate[] {
   return [
     {
       title: 'Dawn of History',
-      narration: (t) => `In Islamic history, ${t} stands as a timeless witness to patience and faith.`,
+      captionText: (t) => `In Islamic history, ${t} stands as a timeless witness to patience and faith.`,
       captions: (t) => [t.slice(0, 38), 'A Timeless Witness to Patience & Faith'],
       visualKey: 'mountain_dawn',
     },
     {
       title: 'The Historical Context',
-      narration: () => 'In an era of severe trials, conviction, restraint, and courage were tested deeply.',
+      captionText: () => 'In an era of severe trials, conviction, restraint, and courage were tested deeply.',
       captions: () => ['Severe Trials Tested', 'Conviction, Restraint & Courage'],
       visualKey: 'caravan_dunes',
     },
     {
       title: 'Verified Record',
-      narration: () => 'Authentic scholarship separates primary Quran and Sahih Hadith accounts from classical Seerah works.',
+      captionText: () => 'Authentic scholarship separates primary Quran and Sahih Hadith accounts from classical Seerah works.',
       captions: () => ['Quran, Sahih Hadith & Seerah', 'Preserved With Scholarly Care'],
       visualKey: 'manuscript_desk',
     },
     {
       title: 'Counsel & Wisdom',
-      narration: () => 'Before every decisive step, consultation, integrity, and calm foresight guided the community.',
+      captionText: () => 'Before every decisive step, consultation, integrity, and calm foresight guided the community.',
       captions: () => ['Consultation & Calm Foresight', 'Guided Every Decisive Step'],
       visualKey: 'courtyard_sanctuary',
     },
     {
       title: 'Brotherhood in Madinah',
-      narration: () => 'Among the date palms of Madinah, hospitality and brotherhood built an enduring society.',
+      captionText: () => 'Among the date palms of Madinah, hospitality and brotherhood built an enduring society.',
       captions: () => ['Hospitality & Brotherhood', 'Built an Enduring Society'],
       visualKey: 'madinah_palms',
     },
     {
       title: 'Reliance on Allah',
-      narration: () => 'Even with modest means, sincere prayer and steadfast trust strengthened every heart.',
+      captionText: () => 'Even with modest means, sincere prayer and steadfast trust strengthened every heart.',
       captions: () => ['Sincere Prayer & Steadfast Trust', 'Strengthened Every Heart'],
       visualKey: 'lantern_hall',
     },
     {
       title: 'Across the Horizons',
-      narration: () => 'Long desert journeys forged discipline, sacrifice, and unity across generations.',
+      captionText: () => 'Long desert journeys forged discipline, sacrifice, and unity across generations.',
       captions: () => ['Long Desert Journeys Forged', 'Discipline & Unity'],
       visualKey: 'desert_oasis',
     },
     {
       title: 'Justice & Mercy',
-      narration: () => 'True leadership in Islamic heritage is measured by fairness, mercy, and accountability.',
+      captionText: () => 'True leadership in Islamic heritage is measured by fairness, mercy, and accountability.',
       captions: () => ['Fairness, Mercy & Accountability', 'The Measure of Leadership'],
       visualKey: 'turquoise_dome',
     },
     {
       title: 'Beacons of Knowledge',
-      narration: () => 'A devotion to authentic learning opened libraries and centers of discovery for the world.',
+      captionText: () => 'A devotion to authentic learning opened libraries and centers of discovery for the world.',
       captions: () => ['Devotion to Authentic Learning', 'Illuminated the World'],
       visualKey: 'house_of_wisdom',
     },
     {
       title: 'Observation & Science',
-      narration: () => 'Classical scholars studied the heavens, mathematics, and medicine with disciplined precision.',
+      captionText: () => 'Classical scholars studied the heavens, mathematics, and medicine with disciplined precision.',
       captions: () => ['Astronomy, Math & Medicine', 'Studied With Precision'],
       visualKey: 'observatory_dome',
     },
     {
       title: 'Harmony & Architecture',
-      narration: () => 'Serene courtyards and geometric arches reflected balance, beauty, and spiritual reflection.',
+      captionText: () => 'Serene courtyards and geometric arches reflected balance, beauty, and spiritual reflection.',
       captions: () => ['Serene Courtyards Reflected', 'Balance, Beauty & Peace'],
       visualKey: 'andalusia_arches',
     },
     {
       title: 'Trust in Trade',
-      narration: () => 'Across sea harbors and trade routes, truthfulness earned lasting respect among distant peoples.',
+      captionText: () => 'Across sea harbors and trade routes, truthfulness earned lasting respect among distant peoples.',
       captions: () => ['Truthfulness Across Trade Routes', 'Earned Lasting Respect'],
       visualKey: 'historic_harbor',
     },
     {
       title: 'Human Dignity',
-      narration: () => 'Beyond lineage or wealth, noble character and righteousness defined true honor.',
+      captionText: () => 'Beyond lineage or wealth, noble character and righteousness defined true honor.',
       captions: () => ['Noble Character & Righteousness', 'Defined True Human Honor'],
       visualKey: 'emerald_arch',
     },
     {
       title: 'Turning Point',
-      narration: (t) => `${t} proved to future generations that patience and sincerity outlast hardship.`,
+      captionText: (t) => `${t} proved to future generations that patience and sincerity outlast hardship.`,
       captions: () => ['A Decisive Turning Point', 'Patience Outlasts Hardship'],
       visualKey: 'golden_citadel',
     },
     {
       title: 'Mercy in Victory',
-      narration: () => 'Choosing forgiveness and restraint from a position of strength remained the highest virtue.',
+      captionText: () => 'Choosing forgiveness and restraint from a position of strength remained the highest virtue.',
       captions: () => ['Forgiveness From Strength', 'The Highest Virtue'],
       visualKey: 'courtyard_sanctuary',
     },
     {
       title: 'Keeping Every Trust',
-      narration: () => 'Honoring covenants, speaking truth, and caring for the vulnerable defined lasting success.',
+      captionText: () => 'Honoring covenants, speaking truth, and caring for the vulnerable defined lasting success.',
       captions: () => ['Honoring Covenants & Truth', 'Defined Lasting Success'],
       visualKey: 'lantern_hall',
     },
     {
       title: 'Guarding Authenticity',
-      narration: () => 'Passing down verified history without exaggeration is an amanah for every generation.',
+      captionText: () => 'Passing down verified history without exaggeration is an amanah for every generation.',
       captions: () => ['Verified History Without Exaggeration', 'A Shared Responsibility'],
       visualKey: 'manuscript_desk',
     },
     {
       title: 'Mirror of Reflection',
-      narration: () => 'History is not merely remembered; it serves as a mirror to refine our character today.',
+      captionText: () => 'History is not merely remembered; it serves as a mirror to refine our character today.',
       captions: () => ['History Serves as a Mirror', 'To Refine Our Character'],
       visualKey: 'mountain_dawn',
     },
     {
       title: 'Prayer for Guidance',
-      narration: () => 'May we be granted beneficial knowledge, steady patience, and fairness in all we do.',
+      captionText: () => 'May we be granted beneficial knowledge, steady patience, and fairness in all we do.',
       captions: () => ['Beneficial Knowledge & Patience', 'A Prayer for Guidance'],
       visualKey: 'turquoise_dome',
     },
     {
       title: 'Enduring Lesson',
-      narration: () => 'Carry this legacy forward through knowledge, justice, and noble character every day.',
+      captionText: () => 'Carry this legacy forward through knowledge, justice, and noble character every day.',
       captions: () => ['Knowledge, Justice & Noble Character', 'Share Authentic Islamic History'],
       visualKey: 'golden_citadel',
     },
   ];
 }
 
-function buildDemoAnimatedStory(
+function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
+  if (language === 'hi') {
+    return [
+      {
+        title: 'हकीम लुकमान की पहली नसीहत',
+        captionText: () => 'ऐ मेरे बेटे! अल्लाह के साथ किसी को शरीक न ठहराना, और हर हाल में उसी का शुक्र अदा करना।',
+        captions: () => ['अल्लाह के साथ किसी को शरीक न करो', 'और हर नेमत पर उसी का शुक्र अदा करो'],
+        attribution: 'सूरह लुकमान (31:12–13) · हकीम लुकमान की नसीहत',
+        visualKey: 'lantern_hall',
+        tags: ['luqman', 'quran', 'shukr'],
+      },
+      {
+        title: 'माँ-बाप की क़द्र और ख़िदमत',
+        captionText: () => 'अपने माता-पिता के साथ नरमी और एहसान से पेश आओ; उनकी दुआ ज़िंदगी की सबसे बड़ी दौलत है।',
+        captions: () => ['माँ-बाप से नरमी और एहसान करो', 'उनकी दुआ सबसे बड़ी दौलत है'],
+        attribution: 'सूरह लुकमान (31:14) · क़ुरआनी पैग़ाम',
+        visualKey: 'madinah_palms',
+        tags: ['luqman', 'parents', 'quran'],
+      },
+      {
+        title: 'नमाज़ और दिल का सुकून',
+        captionText: () => 'नमाज़ क़ायम रखो, भलाई का हुक्म दो और जो मुसीबत आए उस पर मज़बूती से सब्र करो।',
+        captions: () => ['नमाज़ क़ायम रखो और भलाई फैलाओ', 'हर आज़माइश में मज़बूती से सब्र करो'],
+        attribution: 'सूरह लुकमान (31:17) · हकीम लुकमान की नसीहत',
+        visualKey: 'courtyard_sanctuary',
+        tags: ['luqman', 'namaz', 'sabr'],
+      },
+      {
+        title: 'विनम्रता और अहंकार से बचाव',
+        captionText: () => 'ज़मीन पर अकड़कर न चलो और लोगों से अपना चेहरा न फेरो; अल्लाह घमंड करने वालों को पसंद नहीं करता।',
+        captions: () => ['ज़मीन पर अकड़कर न चलो', 'विनम्रता ही सच्ची महानता है'],
+        attribution: 'सूरह लुकमान (31:18) · हकीम लुकमान की नसीहत',
+        visualKey: 'andalusia_arches',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'धीमी और सलीक़ेदार आवाज़',
+        captionText: () => 'अपनी चाल में संतुलन रखो और अपनी आवाज़ धीमी रखो; नरम लहजा दिलों को जोड़ देता है।',
+        captions: () => ['चाल में संतुलन और आवाज़ में नरमी', 'सलीक़ेदार लहजा दिलों को जोड़ता है'],
+        attribution: 'सूरह लुकमान (31:19) · हकीम लुकमान की नसीहत',
+        visualKey: 'emerald_arch',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'नियत की सच्चाई',
+        captionText: () => 'हर अमल का दारोमदार दिल की नियत पर है; ख़ालिस नियत छोटे काम को भी अज़ीम बना देती है।',
+        captions: () => ['हर अमल का दारोमदार नियत पर है', 'ख़ालिस नियत से अमल क़बूल होता है'],
+        attribution: 'सहीह अल-बुखारी · नियत का प्रामाणिक उसूल',
+        visualKey: 'manuscript_desk',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'सब्र की ताक़त',
+        captionText: () => 'हर मुश्किल के साथ आसानी जुड़ी है; सब्र करने वालों के साथ अल्लाह की मदद हमेशा रहती है।',
+        captions: () => ['हर मुश्किल के साथ आसानी है', 'सब्र करने वालों के साथ अल्लाह है'],
+        attribution: 'क़ुरआनी तदाब्बुर · सूरह अश-शरह व सूरह अल-बक़रह',
+        visualKey: 'mountain_dawn',
+        tags: ['sabr', 'quran'],
+      },
+      {
+        title: 'शुक्र से बरकत',
+        captionText: () => 'जो थोड़ी नेमत पर भी दिल से शुक्र अदा करता है, अल्लाह उसके लिए बरकत के नए दरवाज़े खोल देता है।',
+        captions: () => ['दिल से शुक्र अदा करो', 'शुक्र से नेमतों में बरकत बढ़ती है'],
+        attribution: 'क़ुरआनी पैग़ाम · सूरह इब्राहीम (14:7)',
+        visualKey: 'desert_oasis',
+        tags: ['shukr', 'quran'],
+      },
+      {
+        title: 'अल्लाह के ज़िक्र से इत्मीनान',
+        captionText: () => 'दुनिया की भागदौड़ में दिल को सच्चा सुकून सिर्फ़ अल्लाह के ज़िक्र और नमाज़ से मिलता है।',
+        captions: () => ['सच्चा सुकून अल्लाह के ज़िक्र में है', 'नमाज़ दिल को गहरा इत्मीनान देती है'],
+        attribution: 'क़ुरआनी पैग़ाम · सूरह अर-रअद (13:28)',
+        visualKey: 'turquoise_dome',
+        tags: ['namaz', 'quran'],
+      },
+      {
+        title: 'ग़ुस्से पर क़ाबू',
+        captionText: () => 'असली ताक़तवर वह नहीं जो दूसरों को पछाड़ दे, बल्कि वह है जो ग़ुस्से के वक़्त ख़ुद पर क़ाबू रखे।',
+        captions: () => ['असली ताक़त ग़ुस्से पर क़ाबू है', 'संयम ही सबसे बड़ी बहादुरी है'],
+        attribution: 'सहीह अल-बुखारी · अख़लाक़ की तालीम',
+        visualKey: 'golden_citadel',
+        tags: ['hadith', 'akhlaq', 'sabr'],
+      },
+      {
+        title: 'मीठी ज़बान और ख़ामोशी',
+        captionText: () => 'जब बोलो तो भलाई और सच्चाई की बात बोलो, वरना सम्मान के साथ ख़ामोश रहो।',
+        captions: () => ['भलाई की बात बोलो या ख़ामोश रहो', 'ज़बान की हिफ़ाज़त ईमान की निशानी है'],
+        attribution: 'सहीह अल-बुखारी व सहीह मुस्लिम · प्रामाणिक तालीम',
+        visualKey: 'house_of_wisdom',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'माँ का बुलंद मक़ाम',
+        captionText: () => 'माँ-बाप की ख़िदमत और उनके लिए दुआ करना दुनिया और आख़िरत दोनों की कामयाबी का ज़रिया है।',
+        captions: () => ['माँ-बाप की ख़िदमत जन्नत का रास्ता है', 'उनके लिए हर नमाज़ में दुआ करें'],
+        attribution: 'सहीह अल-बुखारी व सूरह अल-इसरा · माँ-बाप के हुक़ूक़',
+        visualKey: 'caravan_dunes',
+        tags: ['parents', 'hadith'],
+      },
+      {
+        title: 'वक़्त की क़द्र और आख़िरत',
+        captionText: () => 'दुनिया एक सफ़र है और आख़िरत असल मंज़िल; आज के नेक अमल कल के लिए रोशनी बनेंगे।',
+        captions: () => ['दुनिया एक सफ़र, आख़िरत असल मंज़िल', 'आज की नेकी कल की रोशनी है'],
+        attribution: 'इस्लामी हिकमत व नसीहत · ज़िंदगी और आख़िरत',
+        visualKey: 'observatory_dome',
+        tags: ['akhirah', 'life'],
+      },
+      {
+        title: 'माफ़ करने की ख़ूबी',
+        captionText: () => 'लोगों की ग़लतियों को दरगुज़र करने से इज़्ज़त घटती नहीं, बल्कि अल्लाह के यहाँ और बुलंद होती है।',
+        captions: () => ['माफ़ करने से इज़्ज़त और बढ़ती है', 'दरगुज़र करना बड़े दिल की निशानी है'],
+        attribution: 'इस्लामी अख़लाक़ व नसीहत',
+        visualKey: 'historic_harbor',
+        tags: ['akhlaq', 'hadith'],
+      },
+      {
+        title: 'इल्म की तलाश',
+        captionText: () => 'सच्चा इल्म इंसान को घमंडी नहीं, बल्कि और ज़्यादा विनम्र और रहमदिल बनाता है।',
+        captions: () => ['सच्चा इल्म इंसान को विनम्र बनाता है', 'हिकमत और रहमदिली ही असली ज्ञान है'],
+        attribution: 'इस्लामी हिकमत व नसीहत',
+        visualKey: 'house_of_wisdom',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'तवक्कुल और दुआ',
+        captionText: () => 'अपनी पूरी कोशिश करो और नतीजा अल्लाह पर छोड़ दो; वह अपने बंदों के लिए सबसे बेहतर चुनता है।',
+        captions: () => ['पूरी मेहनत करो और अल्लाह पर भरोसा रखो', 'दुआ हर बंद दरवाज़ा खोल सकती है'],
+        attribution: 'इस्लामी नसीहत · सब्र व तवक्कुल',
+        visualKey: 'lantern_hall',
+        tags: ['sabr', 'akhirah'],
+      },
+    ];
+  }
+
+  if (language === 'ur') {
+    return [
+      {
+        title: 'حکیم لقمان کی پہلی نصیحت',
+        captionText: () => 'اے میرے بیٹے! اللہ کے ساتھ کسی کو شریک نہ ٹھہرانا، اور ہر حال میں اسی کا شکر ادا کرنا۔',
+        captions: () => ['اللہ کے ساتھ کسی کو شریک نہ کرو', 'ہر نعمت پر اسی کا شکر ادا کرو'],
+        attribution: 'سورہ لقمان (31:12–13) · حکیم لقمان کی نصیحت',
+        visualKey: 'lantern_hall',
+        tags: ['luqman', 'quran', 'shukr'],
+      },
+      {
+        title: 'والدین کی خدمت اور احترام',
+        captionText: () => 'اپنے والدین کے ساتھ نرمی اور احسان سے پیش آؤ؛ ان کی دعا زندگی کی سب سے بڑی دولت ہے۔',
+        captions: () => ['والدین سے نرمی اور احسان کرو', 'ان کی دعا سب سے بڑی دولت ہے'],
+        attribution: 'سورہ لقمان (31:14) · قرآنی پیغام',
+        visualKey: 'madinah_palms',
+        tags: ['luqman', 'parents', 'quran'],
+      },
+      {
+        title: 'نماز اور صبر کی وصیت',
+        captionText: () => 'نماز قائم رکھو، نیکی کی تلقین کرو اور جو تکلیف پہنچے اس پر استقامت سے صبر کرو۔',
+        captions: () => ['نماز قائم رکھو اور نیکی پھیلاؤ', 'ہر آزمائش پر استقامت سے صبر کرو'],
+        attribution: 'سورہ لقمان (31:17) · حکیم لقمان کی نصیحت',
+        visualKey: 'courtyard_sanctuary',
+        tags: ['luqman', 'namaz', 'sabr'],
+      },
+      {
+        title: 'عاجزی اور تکبر سے بچاؤ',
+        captionText: () => 'زمین پر اکڑ کر نہ چلو اور لوگوں سے رخ نہ پھیرو؛ اللہ غرور کرنے والوں کو پسند نہیں فرماتا۔',
+        captions: () => ['زمین پر اکڑ کر نہ چلو', 'عاجزی ہی حقیقی بلندی ہے'],
+        attribution: 'سورہ لقمان (31:18) · حکیم لقمان کی نصیحت',
+        visualKey: 'andalusia_arches',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'میانہ روی اور نرم آواز',
+        captionText: () => 'اپنی چال میں اعتدال رکھو اور اپنی آواز پست رکھو؛ نرم لہجہ دلوں کو جوڑ دیتا ہے۔',
+        captions: () => ['چال میں اعتدال اور آواز میں نرمی', 'نرم لہجہ دلوں کو جوڑ دیتا ہے'],
+        attribution: 'سورہ لقمان (31:19) · حکیم لقمان کی نصیحت',
+        visualKey: 'emerald_arch',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'نیت کا اخلاص',
+        captionText: () => 'اعمال کا دارومدار نیتوں پر ہے؛ خالص نیت معمولی عمل کو بھی عظیم بنا دیتی ہے۔',
+        captions: () => ['اعمال کا دارومدار نیتوں پر ہے', 'خالص نیت کامیابی کی کنجی ہے'],
+        attribution: 'صحیح البخاری · نیت کا مستند اصول',
+        visualKey: 'manuscript_desk',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'صبر اور آسانی',
+        captionText: () => 'بے شک ہر مشکل کے ساتھ آسانی ہے؛ صبر کرنے والوں کے ساتھ اللہ کی مدد رہتی ہے۔',
+        captions: () => ['ہر مشکل کے ساتھ آسانی ہے', 'صبر کرنے والوں کے ساتھ اللہ ہے'],
+        attribution: 'قرآنی تدبر · سورہ الشرح و سورہ البقرہ',
+        visualKey: 'mountain_dawn',
+        tags: ['sabr', 'quran'],
+      },
+      {
+        title: 'شکر سے برکت',
+        captionText: () => 'جو تھوڑی نعمت پر بھی دل سے شکر ادا کرے، اللہ اس کے لیے برکت کے مزید دروازے کھول دیتا ہے۔',
+        captions: () => ['دل سے شکر ادا کرو', 'شکر سے نعمتوں میں اضافہ ہوتا ہے'],
+        attribution: 'قرآنی پیغام · سورہ ابراہیم (14:7)',
+        visualKey: 'desert_oasis',
+        tags: ['shukr', 'quran'],
+      },
+      {
+        title: 'ذکرِ الٰہی اور دل کا سکون',
+        captionText: () => 'آگاہ رہو! دلوں کا حقیقی اطمینان صرف اللہ کے ذکر اور نماز کی پابندی میں ہے۔',
+        captions: () => ['دلوں کا سکون اللہ کے ذکر میں ہے', 'نماز روح کو حقیقی اطمینان دیتی ہے'],
+        attribution: 'قرآنی پیغام · سورہ الرعد (13:28)',
+        visualKey: 'turquoise_dome',
+        tags: ['namaz', 'quran'],
+      },
+      {
+        title: 'غصے پر قابو',
+        captionText: () => 'اصل طاقتور وہ نہیں جو مقابل کو پچھاڑ دے، بلکہ وہ ہے جو غصے کے وقت اپنے نفس پر قابو رکھے۔',
+        captions: () => ['اصل طاقت غصے پر قابو ہے', 'بردباری سب سے بڑی بہادری ہے'],
+        attribution: 'صحیح البخاری · حسنِ اخلاق کی تعلیم',
+        visualKey: 'golden_citadel',
+        tags: ['hadith', 'akhlaq', 'sabr'],
+      },
+      {
+        title: 'بھلی بات یا خاموشی',
+        captionText: () => 'جب بولو تو خیر اور سچائی کی بات کہو، ورنہ وقار کے ساتھ خاموش رہو۔',
+        captions: () => ['بھلی بات کہو یا خاموش رہو', 'زبان کی حفاظت ایمان کی علامت ہے'],
+        attribution: 'صحیح البخاری و صحیح مسلم · مستند تعلیم',
+        visualKey: 'house_of_wisdom',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'والدین کے لیے دعا',
+        captionText: () => 'ماں باپ کی خدمت اور ان کے لیے دعا کرنا دنیا اور آخرت کی کامیابی کا ذریعہ ہے۔',
+        captions: () => ['والدین کی خدمت جنت کا راستہ ہے', 'ہر نماز میں ان کے لیے دعا کریں'],
+        attribution: 'صحیح البخاری و سورہ الاسراء · حقوقِ والدین',
+        visualKey: 'caravan_dunes',
+        tags: ['parents', 'hadith'],
+      },
+      {
+        title: 'زندگی اور آخرت',
+        captionText: () => 'دنیا ایک مختصر سفر ہے اور آخرت اصل منزل؛ آج کے نیک اعمال کل کا نور بنیں گے۔',
+        captions: () => ['دنیا ایک سفر، آخرت اصل منزل', 'آج کی نیکی کل کا نور ہے'],
+        attribution: 'اسلامی حکمت و نصیحت · زندگی اور آخرت',
+        visualKey: 'observatory_dome',
+        tags: ['akhirah', 'life'],
+      },
+      {
+        title: 'معافی اور درگزر',
+        captionText: () => 'لوگوں کی غلطیوں کو معاف کرنے سے عزت کم نہیں ہوتی بلکہ اللہ کے ہاں مزید بلند ہوتی ہے۔',
+        captions: () => ['معاف کرنے سے عزت بڑھتی ہے', 'درگزر بڑے ظرف کی علامت ہے'],
+        attribution: 'اسلامی اخلاق و نصیحت',
+        visualKey: 'historic_harbor',
+        tags: ['akhlaq', 'hadith'],
+      },
+    ];
+  }
+
+  if (language === 'hinglish') {
+    return [
+      {
+        title: 'Hakim Luqman ki Pehli Naseehat',
+        captionText: () => 'Aye mere bete! Allah ke saath kisi ko shareek na karo, aur har haal mein usi ka shukr ada karo.',
+        captions: () => ['Allah ke saath kisi ko shareek na karo', 'Har nemat par usi ka shukr ada karo'],
+        attribution: 'Surah Luqman (31:12–13) · Hakim Luqman ki Naseehat',
+        visualKey: 'lantern_hall',
+        tags: ['luqman', 'quran', 'shukr'],
+      },
+      {
+        title: 'Maa-Baap ki Qadr aur Khidmat',
+        captionText: () => 'Apne maa-baap ke saath narmi aur ehsaan se pesh aao; unki dua zindagi ki sabse badi daulat hai.',
+        captions: () => ['Maa-Baap se narmi aur ehsaan karo', 'Unki dua sabse badi daulat hai'],
+        attribution: 'Surah Luqman (31:14) · Quranic Guidance',
+        visualKey: 'madinah_palms',
+        tags: ['luqman', 'parents', 'quran'],
+      },
+      {
+        title: 'Namaz aur Sabr ki Wasiyat',
+        captionText: () => 'Namaz qayam rakho, bhalai ki baat failao aur har mushkil par mazbooti se sabr karo.',
+        captions: () => ['Namaz qayam rakho aur bhalai failao', 'Har aazmaish par mazbooti se sabr karo'],
+        attribution: 'Surah Luqman (31:17) · Hakim Luqman ki Naseehat',
+        visualKey: 'courtyard_sanctuary',
+        tags: ['luqman', 'namaz', 'sabr'],
+      },
+      {
+        title: 'Ghamand se Bachao',
+        captionText: () => 'Zameen par akad kar na chalo; Allah takabbur aur ghamand karne walon ko pasand nahi karta.',
+        captions: () => ['Zameen par akad kar na chalo', 'Aajizi hi sacchi bulandi hai'],
+        attribution: 'Surah Luqman (31:18) · Hakim Luqman ki Naseehat',
+        visualKey: 'andalusia_arches',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'Narm Lehja aur Aawaz',
+        captionText: () => 'Apni chaal mein santulan rakho aur aawaz dheemi rakho; narm lehja dilon ko jod deta hai.',
+        captions: () => ['Chaal mein santulan, aawaz mein narmi', 'Narm lehja dilon ko jod deta hai'],
+        attribution: 'Surah Luqman (31:19) · Hakim Luqman ki Naseehat',
+        visualKey: 'emerald_arch',
+        tags: ['luqman', 'akhlaq'],
+      },
+      {
+        title: 'Niyyat ki Sachai',
+        captionText: () => 'Har amal ka daromadar niyyat par hai; khaalis niyyat chhote kaam ko bhi azeem bana deti hai.',
+        captions: () => ['Har amal ka daromadar niyyat par hai', 'Khaalis niyyat se amal qabool hota hai'],
+        attribution: 'Sahih al-Bukhari · Authentic Principle',
+        visualKey: 'manuscript_desk',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'Sabr ki Taaqat',
+        captionText: () => 'Har mushkil ke saath aasani judi hai; sabr karne walon ke saath Allah ki madad hamesha rehti hai.',
+        captions: () => ['Har mushkil ke saath aasani hai', 'Sabr karne walon ke saath Allah hai'],
+        attribution: 'Quranic Reflection · Surah Ash-Sharh & Al-Baqarah',
+        visualKey: 'mountain_dawn',
+        tags: ['sabr', 'quran'],
+      },
+      {
+        title: 'Shukr se Barkat',
+        captionText: () => 'Jo chhoti nemat par bhi dil se shukr ada karta hai, Allah uske liye barkat ke naye darwaze kholta hai.',
+        captions: () => ['Dil se shukr ada karo', 'Shukr se nematon mein barkat badhti hai'],
+        attribution: 'Quranic Guidance · Surah Ibrahim (14:7)',
+        visualKey: 'desert_oasis',
+        tags: ['shukr', 'quran'],
+      },
+      {
+        title: 'Zikr aur Dil ka Sukoon',
+        captionText: () => 'Duniya ki bhagdaud mein dil ko saccha sukoon sirf Allah ke zikr aur namaz se milta hai.',
+        captions: () => ['Dil ka sukoon Allah ke zikr mein hai', 'Namaz rooh ko gehra itminaan deti hai'],
+        attribution: 'Quranic Guidance · Surah Ar-Ra’d (13:28)',
+        visualKey: 'turquoise_dome',
+        tags: ['namaz', 'quran'],
+      },
+      {
+        title: 'Gusse par Qaabu',
+        captionText: () => 'Asli taaqatwar woh nahi jo doosron ko giraye, balki woh hai jo gusse mein khud par qaabu rakhe.',
+        captions: () => ['Asli taaqat gusse par qaabu hai', 'Sanyam hi sabse badi bahaduri hai'],
+        attribution: 'Sahih al-Bukhari · Character Teaching',
+        visualKey: 'golden_citadel',
+        tags: ['hadith', 'akhlaq', 'sabr'],
+      },
+      {
+        title: 'Achhi Baat ya Khamoshi',
+        captionText: () => 'Jab bolo toh bhalai aur sachai ki baat bolo, warna izzat ke saath khamosh raho.',
+        captions: () => ['Bhalai ki baat bolo ya khamosh raho', 'Zabaan ki hifazat imaan ki nishani hai'],
+        attribution: 'Sahih al-Bukhari & Sahih Muslim · Authentic Teaching',
+        visualKey: 'house_of_wisdom',
+        tags: ['hadith', 'akhlaq'],
+      },
+      {
+        title: 'Zindagi aur Akhirah',
+        captionText: () => 'Duniya ek safar hai aur Akhirah asal manzil; aaj ke nek amal kal ke liye roshni banenge.',
+        captions: () => ['Duniya ek safar, Akhirah asal manzil', 'Aaj ki neki kal ki roshni hai'],
+        attribution: 'Islamic Wisdom & Naseehat · Life & Akhirah',
+        visualKey: 'observatory_dome',
+        tags: ['akhirah', 'life'],
+      },
+    ];
+  }
+
+  return [
+    {
+      title: 'First Counsel of Luqman',
+      captionText: () => 'O my son, never associate partners with Allah, and live with sincere gratitude in every season.',
+      captions: () => ['Never associate partners with Allah', 'Live with sincere gratitude always'],
+      attribution: 'Surah Luqman (31:12–13) · Wisdom of Luqman al-Hakim',
+      visualKey: 'lantern_hall',
+      tags: ['luqman', 'quran', 'shukr'],
+    },
+    {
+      title: 'Honoring Mother & Father',
+      captionText: () => 'Treat your parents with tenderness, gratitude, and patience; their prayers are a priceless blessing.',
+      captions: () => ['Honor your parents with tenderness', 'Their prayers are a priceless blessing'],
+      attribution: 'Surah Luqman (31:14) · Quranic Guidance',
+      visualKey: 'madinah_palms',
+      tags: ['luqman', 'parents', 'quran'],
+    },
+    {
+      title: 'Prayer & Steadfast Patience',
+      captionText: () => 'Establish prayer, encourage goodness, and bear every trial with calm, unshakable patience.',
+      captions: () => ['Establish prayer and encourage good', 'Bear every trial with calm patience'],
+      attribution: 'Surah Luqman (31:17) · Wisdom of Luqman al-Hakim',
+      visualKey: 'courtyard_sanctuary',
+      tags: ['luqman', 'namaz', 'sabr'],
+    },
+    {
+      title: 'Walk With Humility',
+      captionText: () => 'Do not turn your face away in pride or walk arrogantly on earth; true nobility lies in humility.',
+      captions: () => ['Do not walk arrogantly on earth', 'True nobility lies in humility'],
+      attribution: 'Surah Luqman (31:18) · Wisdom of Luqman al-Hakim',
+      visualKey: 'andalusia_arches',
+      tags: ['luqman', 'akhlaq'],
+    },
+    {
+      title: 'Moderation & Gentle Speech',
+      captionText: () => 'Be moderate in your pace and lower your voice; gentle words heal hearts more than anger ever could.',
+      captions: () => ['Be moderate in pace and gentle in voice', 'Kind words heal hearts effortlessly'],
+      attribution: 'Surah Luqman (31:19) · Wisdom of Luqman al-Hakim',
+      visualKey: 'emerald_arch',
+      tags: ['luqman', 'akhlaq'],
+    },
+    {
+      title: 'Purity of Intention',
+      captionText: () => 'Every deed is weighed by its intention; a sincere heart turns even a small act into lasting reward.',
+      captions: () => ['Every deed is weighed by intention', 'Sincerity elevates the smallest act'],
+      attribution: 'Sahih al-Bukhari · Verified Principle',
+      visualKey: 'manuscript_desk',
+      tags: ['hadith', 'akhlaq'],
+    },
+    {
+      title: 'Ease After Hardship',
+      captionText: () => 'With every hardship comes ease; steadfast patience opens doors that haste can never unlock.',
+      captions: () => ['With every hardship comes ease', 'Patience opens doors haste cannot'],
+      attribution: 'Quranic Reflection · Surah Ash-Sharh & Al-Baqarah',
+      visualKey: 'mountain_dawn',
+      tags: ['sabr', 'quran'],
+    },
+    {
+      title: 'Blessings of Gratitude',
+      captionText: () => 'When you thank Allah sincerely for small blessings, He expands barakah in ways beyond expectation.',
+      captions: () => ['Thank Allah for every blessing', 'Gratitude multiplies barakah in life'],
+      attribution: 'Quranic Guidance · Surah Ibrahim (14:7)',
+      visualKey: 'desert_oasis',
+      tags: ['shukr', 'quran'],
+    },
+    {
+      title: 'Peace Through Remembrance',
+      captionText: () => 'In a restless world, lasting tranquility enters the heart through prayer and remembrance of Allah.',
+      captions: () => ['Tranquility enters through remembrance', 'Prayer restores peace to the heart'],
+      attribution: 'Quranic Guidance · Surah Ar-Ra’d (13:28)',
+      visualKey: 'turquoise_dome',
+      tags: ['namaz', 'quran'],
+    },
+    {
+      title: 'True Strength in Restraint',
+      captionText: () => 'True strength is not overpowering others, but mastering your own temper in a moment of anger.',
+      captions: () => ['True strength is mastering anger', 'Self-restraint is the highest courage'],
+      attribution: 'Sahih al-Bukhari · Teaching on Character',
+      visualKey: 'golden_citadel',
+      tags: ['hadith', 'akhlaq', 'sabr'],
+    },
+    {
+      title: 'Speak Good or Stay Silent',
+      captionText: () => 'Let your tongue speak what is truthful and kind, or choose dignified silence that protects peace.',
+      captions: () => ['Speak what is truthful and kind', 'Or choose dignified silence'],
+      attribution: 'Sahih al-Bukhari & Sahih Muslim · Verified Teaching',
+      visualKey: 'house_of_wisdom',
+      tags: ['hadith', 'akhlaq'],
+    },
+    {
+      title: 'Life & Akhirah',
+      captionText: () => 'This world is a brief journey and the Akhirah is our eternal home; invest each day in lasting goodness.',
+      captions: () => ['This world is a brief journey', 'Invest each day in lasting goodness'],
+      attribution: 'Islamic Wisdom & Naseehat · Life & Akhirah',
+      visualKey: 'observatory_dome',
+      tags: ['akhirah', 'life'],
+    },
+    {
+      title: 'Honor in Forgiveness',
+      captionText: () => 'Forgiving faults never diminishes dignity; it elevates a believer’s honor with Allah.',
+      captions: () => ['Forgiveness never diminishes dignity', 'Mercy elevates honor with Allah'],
+      attribution: 'Islamic Character & Naseehat',
+      visualKey: 'historic_harbor',
+      tags: ['akhlaq', 'hadith'],
+    },
+    {
+      title: 'Trust & Effort',
+      captionText: () => 'Do your best with honesty, then place your trust in Allah—His plan is wiser than our worries.',
+      captions: () => ['Strive honestly and trust Allah', 'His wisdom surpasses our worries'],
+      attribution: 'Islamic Reflection · Sabr & Tawakkul',
+      visualKey: 'caravan_dunes',
+      tags: ['sabr', 'akhirah'],
+    },
+  ];
+}
+
+function prioritizeQuoteBank(bank: DemoBeatTemplate[], topic: string): DemoBeatTemplate[] {
+  const lower = topic.toLowerCase();
+  const matchedTags: string[] = [];
+  if (lower.includes('luqman') || lower.includes('लुकमान') || lower.includes('لقمان')) matchedTags.push('luqman');
+  if (lower.includes('parent') || lower.includes('mother') || lower.includes('माँ') || lower.includes('والدین')) matchedTags.push('parents');
+  if (lower.includes('sabr') || lower.includes('patience') || lower.includes('सब्र') || lower.includes('صبر')) matchedTags.push('sabr');
+  if (lower.includes('shukr') || lower.includes('gratitude') || lower.includes('शुक्र') || lower.includes('شکر')) matchedTags.push('shukr');
+  if (lower.includes('namaz') || lower.includes('salah') || lower.includes('नमाज़') || lower.includes('نماز')) matchedTags.push('namaz');
+  if (lower.includes('akhlaq') || lower.includes('character') || lower.includes('अख़लाक़') || lower.includes('اخلاق')) matchedTags.push('akhlaq');
+  if (lower.includes('akhirah') || lower.includes('life') || lower.includes('आख़िरत') || lower.includes('آخرت')) matchedTags.push('akhirah');
+  if (lower.includes('hadith') || lower.includes('हदीस') || lower.includes('حدیث')) matchedTags.push('hadith');
+  if (lower.includes('quran') || lower.includes('क़ुरआन') || lower.includes('قرآن')) matchedTags.push('quran');
+
+  if (matchedTags.length === 0) return bank;
+  const prioritized = bank.filter((item) => item.tags?.some((t) => matchedTags.includes(t)));
+  const rest = bank.filter((item) => !item.tags?.some((t) => matchedTags.includes(t)));
+  return [...prioritized, ...rest];
+}
+
+function buildDemoAnimatedContent(
+  contentMode: ContentMode,
   topic: string,
   language: OutputLangCode,
   mood: (typeof VALID_MUSIC_MOODS)[number],
   sceneCount: number
 ) {
   const cleanTopic = topic.trim();
-  const totalDurationSec = sceneCount * 5;
+  const sceneDurationSec = contentMode === 'quotes' ? 6 : 5;
+  const totalDurationSec = sceneCount * sceneDurationSec;
+
   const demoNotice =
     language === 'hi'
-      ? `डेमो मोड सक्रिय: सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है। बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} एनिमेटेड सीन (${totalDurationSec} सेकंड) तैयार किए गए हैं।`
-      : `Demo Mode active: GEMINI_API_KEY is not configured on the server. Displaying a verified ${sceneCount}-scene (${totalDurationSec}s) animated story without invented Quran verses or Hadith numbers.`;
+      ? contentMode === 'quotes'
+        ? `डेमो मोड सक्रिय: सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है। बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} इस्लामी कोट्स व नसीहतें (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार की गई हैं।`
+        : `डेमो मोड सक्रिय: सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है। बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} एनिमेटेड सीन (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार किए गए हैं।`
+      : contentMode === 'quotes'
+        ? `Demo Mode active: GEMINI_API_KEY is not configured. Displaying ${sceneCount} authentic Islamic Quotes & Naseehat (${totalDurationSec}s · background music only, zero invented citations).`
+        : `Demo Mode active: GEMINI_API_KEY is not configured. Displaying a verified ${sceneCount}-scene (${totalDurationSec}s · background music only) animated story without invented Quran verses or Hadith numbers.`;
 
-  const bank = getDemoStoryBank(language);
+  const bank =
+    contentMode === 'quotes'
+      ? prioritizeQuoteBank(getDemoQuoteBank(language), cleanTopic)
+      : getDemoStoryBank(language);
+
   let lastVisual: VisualKey | null = null;
 
   const scenes = Array.from({ length: sceneCount }, (_, idx) => {
-    // Ensure opening beat at idx 0, closing beat at last idx, rich arc in between
     let templateIndex: number;
-    if (idx === 0) {
+    if (contentMode === 'quotes') {
+      templateIndex = idx % bank.length;
+    } else if (idx === 0) {
       templateIndex = 0;
     } else if (idx === sceneCount - 1) {
       templateIndex = bank.length - 1;
     } else {
       templateIndex = 1 + ((idx - 1) % (bank.length - 2));
     }
+
     const tpl = bank[templateIndex];
     let visualKey = tpl.visualKey;
     if (visualKey === lastVisual) {
@@ -617,10 +1118,11 @@ function buildDemoAnimatedStory(
 
     return {
       sceneNumber: idx + 1,
-      durationSec: 5 as const,
+      durationSec: sceneDurationSec,
       title: tpl.title,
-      narration: tpl.narration(cleanTopic),
+      captionText: tpl.captionText(cleanTopic),
       captionLines: tpl.captions(cleanTopic),
+      attribution: tpl.attribution,
       visualKey,
       cameraMotion: VALID_CAMERA_MOTIONS[idx % VALID_CAMERA_MOTIONS.length],
       transition: VALID_TRANSITIONS[idx % VALID_TRANSITIONS.length],
@@ -629,36 +1131,55 @@ function buildDemoAnimatedStory(
     };
   });
 
-  const titleByLang: Record<OutputLangCode, string> = {
-    hi: `${cleanTopic} — ${sceneCount} सीन की प्रामाणिक इस्लामी कहानी`,
-    ur: `${cleanTopic} — ${sceneCount} مناظر کی مستند اسلامی تاریخ`,
-    hinglish: `${cleanTopic} — ${sceneCount}-Scene Authentic Islamic Story`,
-    en: `${cleanTopic} — ${sceneCount}-Scene Authentic Islamic History`,
-  };
+  const titleByLang: Record<OutputLangCode, string> =
+    contentMode === 'quotes'
+      ? {
+          hi: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} अनमोल इस्लामी नसीहतें`,
+          ur: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} سنہری اسلامی نصیحتیں`,
+          hinglish: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} Islamic Quotes & Naseehat`,
+          en: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} Islamic Quotes & Naseehat`,
+        }
+      : {
+          hi: `${cleanTopic} — ${sceneCount} सीन की प्रामाणिक इस्लामी कहानी`,
+          ur: `${cleanTopic} — ${sceneCount} مناظر کی مستند اسلامی تاریخ`,
+          hinglish: `${cleanTopic} — ${sceneCount}-Scene Authentic Islamic Story`,
+          en: `${cleanTopic} — ${sceneCount}-Scene Authentic Islamic History`,
+        };
 
-  const sourceNoteByLang: Record<OutputLangCode, string> = {
-    hi: 'प्रामाणिक स्रोत नियम: क़ुरआन, सहीह बुखारी और क्लासिकल सीरत (इब्न हिशाम / इब्न कसीर) के हवालों को अलग पहचानें। कोई गढ़ी हुई आयत या हदीस नहीं।',
-    ur: 'مستند حوالہ اصول: قرآنِ مجید، صحیح بخاری اور کتبِ سیرت (ابنِ ہشام، ابنِ کثیر) کو الگ الگ پہچان کر پیش کریں۔ کوئی من گھڑت روایت نہیں۔',
-    hinglish:
-      'Authenticity Rule: Always distinguish Quran & Sahih al-Bukhari narrations from classical Seerah works (Ibn Hisham, Ibn Kathir). Zero invented verses or Hadith.',
-    en: 'Source Framework: Strictly separates Noble Quran and Sahih al-Bukhari from classical Seerah and history works (Ibn Hisham, Ibn Kathir). Zero fabricated citations.',
-  };
+  const sourceNoteByLang: Record<OutputLangCode, string> =
+    contentMode === 'quotes'
+      ? {
+          hi: 'प्रामाणिकता नियम: क़ुरआन की आयत या हदीस का नंबर कभी गढ़ा नहीं जाता। हर कोट प्रामाणिक इस्लामी सिद्धांतों और सूरह/सहीह हदीस के संदर्भों पर आधारित है।',
+          ur: 'مستند اصول: کوئی من گھڑت آیت یا حدیث نمبر شامل نہیں۔ تمام نصیحتیں قرآن، صحیح احادیث اور مستند اسلامی حکمت پر مبنی ہیں۔',
+          hinglish:
+            'Authenticity Standard: Zero fabricated Quran verses or Hadith numbers. Every quote reflects authentic Quranic guidance, Sahih Hadith principles, or classical Islamic Naseehat.',
+          en: 'Authenticity Standard: Zero fabricated Quran verses or Hadith numbers. Every slide is grounded in verified Surah references, Sahih Hadith principles, or respected Islamic Naseehat.',
+        }
+      : {
+          hi: 'प्रामाणिक स्रोत नियम: क़ुरआन, सहीह बुखारी और क्लासिकल सीरत (इब्न हिशाम / इब्न कसीर) के हवालों को अलग पहचानें। कोई गढ़ी हुई आयत या हदीस नहीं।',
+          ur: 'مستند حوالہ اصول: قرآنِ مجید، صحیح بخاری اور کتبِ سیرت (ابنِ ہشام، ابنِ کثیر) کو الگ الگ پہچان کر پیش کریں۔ کوئی من گھڑت روایت نہیں۔',
+          hinglish:
+            'Authenticity Rule: Always distinguish Quran & Sahih al-Bukhari narrations from classical Seerah works (Ibn Hisham, Ibn Kathir). Zero invented verses or Hadith.',
+          en: 'Source Framework: Strictly separates Noble Quran and Sahih al-Bukhari from classical Seerah and history works (Ibn Hisham, Ibn Kathir). Zero fabricated citations.',
+        };
 
   const unverifiedNoteByLang: Record<OutputLangCode, string> = {
-    hi: 'प्रकाशित करने से पहले किसी भी विशिष्ट तारीख़ या रिवायत की जाँच प्रमाणित पुस्तकों से अवश्य करें।',
-    ur: 'اشاعت سے پہلے کسی بھی مخصوص تاریخ یا روایت کی تصدیق مستند کتب سے ضرور کریں۔',
+    hi: 'प्रकाशित करने से पहले किसी भी विशिष्ट आयत, हदीस नंबर या ऐतिहासिक तारीख़ की जाँच प्रमाणित पुस्तकों से अवश्य करें।',
+    ur: 'اشاعت سے پہلے کسی بھی مخصوص آیت، حدیث نمبر یا تاریخ کی تصدیق مستند کتب سے ضرور کریں۔',
     hinglish:
-      'Cross-check any specific date or quote in printed authenticated books before publishing.',
-    en: 'Verify any exact Hijri date or narration against printed authenticated sources before publishing.',
+      'Cross-check any specific Ayah, Hadith number, or historical date in printed authenticated books before publishing.',
+    en: 'Verify any exact Ayah, Hadith number, or Hijri date against printed authenticated sources before publishing.',
   };
 
   return {
     demoMode: true,
     demoNotice,
+    contentMode,
     topic: cleanTopic,
     language,
     title: titleByLang[language],
     sceneCount,
+    sceneDurationSec,
     totalDurationSec,
     musicMood: mood,
     sourceNote: sourceNoteByLang[language],
@@ -667,7 +1188,7 @@ function buildDemoAnimatedStory(
   };
 }
 
-const VISUAL_CATALOG_GUIDE = `AVAILABLE 14 NON-FIGURATIVE HISTORICAL visualKey VALUES (vary widely; NEVER repeat the same visualKey on two consecutive scenes):
+const VISUAL_CATALOG_GUIDE = `AVAILABLE 14 NON-FIGURATIVE ISLAMIC visualKey VALUES (vary widely; NEVER repeat the same visualKey on two consecutive slides/scenes):
 - "mountain_dawn": Pre-dawn Hijaz desert mountain pass & crescent moon
 - "caravan_dunes": Sunlit Hijaz desert canyon & winding ancient caravan road at sunset
 - "madinah_palms": Serene ancient Madinah date palm oasis & gentle stone spring at dawn
@@ -686,6 +1207,7 @@ const VISUAL_CATALOG_GUIDE = `AVAILABLE 14 NON-FIGURATIVE HISTORICAL visualKey V
 export async function handleShortsStory(payload: unknown): Promise<HandlerResult> {
   try {
     const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+    const contentMode: ContentMode = body.contentMode === 'quotes' ? 'quotes' : 'story';
     const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
     const language: OutputLangCode =
       body.language === 'hi' || body.language === 'ur' || body.language === 'hinglish'
@@ -696,11 +1218,17 @@ export async function handleShortsStory(payload: unknown): Promise<HandlerResult
         ? body.mood
         : 'sanctuary_ambient';
     const sceneCount = normalizeSceneCount(body.sceneCount);
+    const sceneDurationSec = contentMode === 'quotes' ? 6 : 5;
 
     if (rawTopic.length < 2) {
       return {
         status: 400,
-        body: { error: 'Please enter or select an Islamic History topic (at least 2 characters).' },
+        body: {
+          error:
+            contentMode === 'quotes'
+              ? 'Please enter or select an Islamic Quotes & Naseehat topic (at least 2 characters).'
+              : 'Please enter or select an Islamic History topic (at least 2 characters).',
+        },
       };
     }
     if (rawTopic.length > 400) {
@@ -714,18 +1242,54 @@ export async function handleShortsStory(payload: unknown): Promise<HandlerResult
     if (!ai) {
       return {
         status: 200,
-        body: buildDemoAnimatedStory(rawTopic, language, mood, sceneCount),
+        body: buildDemoAnimatedContent(contentMode, rawTopic, language, mood, sceneCount),
       };
     }
 
-    const totalDurationSec = sceneCount * 5;
+    const totalDurationSec = sceneCount * sceneDurationSec;
     const langLabel = resolveLanguageLabel(language);
+    const strictScriptRule =
+      language === 'hi'
+        ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत"). NEVER write Urdu/Arabic script or English sentences.'
+        : language === 'ur'
+          ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Urdu Nastaliq/Arabic script (اردو).'
+          : language === 'hinglish'
+            ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, and attribution in natural Hinglish using English/Latin letters only.'
+            : 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, and attribution in clear, natural English.';
 
-    const prompt = `Create a complete, historically authentic ${totalDurationSec}-second (${sceneCount} scenes × 5 seconds each) animated Islamic History documentary story.
+    const prompt =
+      contentMode === 'quotes'
+        ? `Create a deeply inspiring, authentic ${totalDurationSec}-second (${sceneCount} quote slides × ${sceneDurationSec} seconds each) visual Islamic Quotes & Naseehat video deck (SILENT / BACKGROUND MUSIC ONLY — NO voiceover script!).
+
+Topic / Theme: "${rawTopic}"
+Output Language: ${langLabel}
+${strictScriptRule}
+Preferred Background Music Mood: ${mood}
+Exact Number of Quote Slides Required: ${sceneCount}
+
+STRICT ISLAMIC AUTHENTICITY RULES:
+1. NEVER invent Quran verses, Arabic Ayah text, or fake Hadith numbers.
+2. When reflecting on Quranic guidance (e.g., Surah Luqman 31:13–19, Sabr, Shukr, Parents, Namaz) or Sahih Hadith principles (e.g., Sahih al-Bukhari / Sahih Muslim), present accurate, faithful meaning/naseehat in ${langLabel} and cite ONLY real Surah names/verses or honest collection/principle labels inside "attribution" (e.g. "Surah Luqman (31:17)", "Sahih al-Bukhari — Verified Principle", "Luqman al-Hakim Naseehat", "Islamic Wisdom & Naseehat").
+3. Be deeply respectful of Prophet Muhammad ﷺ, all Prophets (عليه السلام), and Companions (رضي الله عنهم).
+4. NEVER depict Prophets or human faces visually — choose ONLY from the 14 non-figurative Islamic visualKey values below.
+5. Write clean, poetic, high-impact viewer-facing quote text ONLY — NEVER include image prompts, coding words, or voiceover instructions.
+
+${VISUAL_CATALOG_GUIDE}
+
+SLIDE STRUCTURE & TIMING RULES (CRITICAL):
+- Return EXACTLY ${sceneCount} distinct, non-repetitive quote slides (sceneNumber 1 through ${sceneCount}).
+- Every slide displays for ${sceneDurationSec} seconds with soft background music only.
+- "title": short golden heading (2–5 words in ${langLabel}).
+- "captionText": ONE memorable, heart-touching Islamic quote or naseehat (12–22 words in ${langLabel}) that reads beautifully on a vertical 9:16 or widescreen 16:9 golden quote card.
+- "captionLines": 2–3 short balanced display lines matching captionText.
+- "attribution": honest, authentic short attribution label in ${langLabel} (e.g. Surah name, Sahih al-Bukhari, Hakim Luqman Naseehat, or Islamic Wisdom).
+- NEVER assign the same visualKey to two consecutive slides.`
+        : `Create a complete, historically authentic ${totalDurationSec}-second (${sceneCount} scenes × ${sceneDurationSec} seconds each) visual animated Islamic History documentary video (SILENT TEXT-CAPTION VISUAL STORY with soft background music ONLY — NO voiceover!).
 
 Topic: "${rawTopic}"
 Output Language: ${langLabel}
-Preferred Soundtrack Mood: ${mood}
+${strictScriptRule}
+Preferred Background Music Mood: ${mood}
 Exact Number of Scenes Required: ${sceneCount}
 
 STRICT ISLAMIC AUTHENTICITY RULES:
@@ -734,15 +1298,16 @@ STRICT ISLAMIC AUTHENTICITY RULES:
 3. Clearly distinguish primary sources (Noble Quran, Sahih al-Bukhari, Sahih Muslim) from classical Seerah/History books (Ibn Hisham, Ibn Kathir, Al-Tabari, Ar-Raheeq Al-Makhtum) in sourceNote.
 4. Note any debated or unverified historical details honestly in unverifiedNote.
 5. NEVER depict Prophets or human faces visually — choose ONLY from the 14 non-figurative architectural/historical visualKey values below.
-6. Write viewer-facing narrative ONLY — NEVER include image prompts, coding words, or internal production instructions inside title, narration, or captionLines.
+6. Write viewer-facing visual captions ONLY — NEVER include image prompts, voiceover directions, or coding text.
 
 ${VISUAL_CATALOG_GUIDE}
 
 STORY STRUCTURE & TIMING RULES (CRITICAL):
-- Return EXACTLY ${sceneCount} sequential scenes (sceneNumber 1 through ${sceneCount}) forming one continuous, engaging historical story arc (Opening Hook -> Historical Setting -> Key Events & Turning Points -> Moral Wisdom -> Lasting Legacy & Conclusion).
-- Every scene is strictly 5 seconds long.
-- Each scene's "narration" MUST be 10–15 natural spoken words in ${langLabel} so a calm documentary narrator finishes comfortably in ~4.2–4.8 seconds.
-- Each scene's "captionLines" MUST have EXACTLY 2 short, crisp lines (3–6 words per line) in ${langLabel} matching that scene's narration.
+- Return EXACTLY ${sceneCount} sequential scenes (sceneNumber 1 through ${sceneCount}) forming one continuous, compelling historical arc (Opening Hook -> Historical Setting -> Key Events & Turning Points -> Moral Wisdom -> Lasting Legacy).
+- Every scene displays for strictly ${sceneDurationSec} seconds.
+- Each scene's "captionText" MUST be 10–16 crisp, high-impact readable words in ${langLabel} designed to be read smoothly on screen in 5 seconds.
+- Each scene's "captionLines" MUST have EXACTLY 2 short, crisp lines (3–6 words per line) in ${langLabel}.
+- Set "attribution" to a brief historical era/chapter tag or empty string "".
 - NEVER assign the same visualKey to two consecutive scenes.
 - Rotate cameraMotion ("zoom_in", "pan_right", "pan_left", "zoom_out_parallax"), transition ("crossfade", "gold_wipe", "zoom_dissolve", "lantern_glow"), ambientEffect ("golden_dust", "crescent_stars", "warm_embers", "light_rays"), and sfxCue ("deep_drum", "page_turn", "whoosh", "chime").`;
 
@@ -760,11 +1325,12 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
             properties: {
               sceneNumber: { type: Type.INTEGER },
               title: { type: Type.STRING },
-              narration: { type: Type.STRING },
+              captionText: { type: Type.STRING },
               captionLines: {
                 type: Type.ARRAY,
                 items: { type: Type.STRING },
               },
+              attribution: { type: Type.STRING },
               visualKey: { type: Type.STRING },
               cameraMotion: { type: Type.STRING },
               transition: { type: Type.STRING },
@@ -774,8 +1340,9 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
             required: [
               'sceneNumber',
               'title',
-              'narration',
+              'captionText',
               'captionLines',
+              'attribution',
               'visualKey',
               'cameraMotion',
               'transition',
@@ -793,7 +1360,9 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
       contents: prompt,
       config: {
         systemInstruction:
-          'You are an authentic Islamic historian and documentary storyteller creating respectful animated stories in Hindi, Urdu, English, and Hinglish. Never invent Quran verses, Hadith, or historical events. Never depict Prophets. Return exact requested scene count with concise 5-second narrations.',
+          contentMode === 'quotes'
+            ? 'You are an authentic, respectful Islamic scholar-editor crafting visual Islamic Quotes & Naseehat slides in Hindi, Urdu, English, and Hinglish. Never invent Quran verses or Hadith numbers. Never depict Prophets. Return exact requested quote count with short, deeply impactful visual text.'
+            : 'You are an authentic Islamic historian crafting visual documentary story scenes in Hindi, Urdu, English, and Hinglish. Never invent Quran verses, Hadith, or historical events. Never depict Prophets. Return exact requested scene count with concise, impactful on-screen captions.',
         responseMimeType: 'application/json',
         responseSchema,
       },
@@ -806,23 +1375,23 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
           .slice(0, sceneCount)
       : [];
 
-    // If a large 20-30 scene request returned fewer scenes than requested, run one focused continuation call
+    // Continuation call for large 20-30 scene/quote decks if the first call returned fewer items
     if (rawScenes.length > 0 && rawScenes.length < sceneCount) {
       const remaining = sceneCount - rawScenes.length;
       const lastScene = rawScenes[rawScenes.length - 1];
-      const lastNarration =
-        typeof lastScene.narration === 'string' ? lastScene.narration : '';
+      const lastCaption =
+        typeof lastScene.captionText === 'string' ? lastScene.captionText : '';
       try {
         const contRes = await generateWithRetry(ai, {
           model: GEMINI_MODEL_NAME,
-          contents: `Continue this authentic Islamic History animated story on "${rawTopic}" in ${langLabel}.
-Already generated Scenes 1 to ${rawScenes.length}. The last scene ended with: "${lastNarration}".
-Generate EXACTLY ${remaining} continuation scenes numbered ${rawScenes.length + 1} through ${sceneCount} to bring the story to an inspiring, historically authentic conclusion.
-Keep each narration 10–15 words (5 seconds each), strictly non-figurative visualKey from the 14 valid keys, zero invented Quran verses/Hadith.
+          contents: `Continue this authentic ${contentMode === 'quotes' ? 'Islamic Quotes & Naseehat deck' : 'Islamic History animated story'} on "${rawTopic}" in ${langLabel}.
+Already generated items 1 to ${rawScenes.length}. The last item was: "${lastCaption}".
+Generate EXACTLY ${remaining} unique continuation items numbered ${rawScenes.length + 1} through ${sceneCount}.
+Keep every caption concise, impactful, strictly non-figurative visualKey from the 14 valid keys, zero invented Quran verses/Hadith numbers.
 ${VISUAL_CATALOG_GUIDE}`,
           config: {
             systemInstruction:
-              'Continue the Islamic History documentary story seamlessly with exact scene count and strict authenticity.',
+              'Continue seamlessly with exact item count and strict Islamic authenticity.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -845,7 +1414,13 @@ ${VISUAL_CATALOG_GUIDE}`,
       }
     }
 
-    const fallbackDemo = buildDemoAnimatedStory(rawTopic, language, mood, sceneCount);
+    const fallbackDemo = buildDemoAnimatedContent(
+      contentMode,
+      rawTopic,
+      language,
+      mood,
+      sceneCount
+    );
     const usedVisualsForShort = new Set<VisualKey>();
     let prevVisual: VisualKey | null = null;
 
@@ -860,7 +1435,6 @@ ${VISUAL_CATALOG_GUIDE}`,
           ? (candidate.visualKey as VisualKey)
           : (demoScene.visualKey as VisualKey);
 
-      // For <= 14 scenes, guarantee every scene has a unique visual; for > 14 scenes, guarantee no consecutive repeats
       if (sceneCount <= VALID_VISUAL_KEYS.length && usedVisualsForShort.has(visualKey)) {
         const nextUnused = VALID_VISUAL_KEYS.find((k) => !usedVisualsForShort.has(k));
         if (nextUnused) visualKey = nextUnused;
@@ -899,28 +1473,42 @@ ${VISUAL_CATALOG_GUIDE}`,
           ? candidate.sfxCue
           : VALID_SFX_CUES[idx % VALID_SFX_CUES.length];
 
-      const narration =
-        candidate && typeof candidate.narration === 'string' && candidate.narration.trim()
-          ? candidate.narration.trim()
-          : demoScene.narration;
+      const captionText =
+        candidate &&
+        typeof candidate.captionText === 'string' &&
+        candidate.captionText.trim().length > 4
+          ? candidate.captionText.trim()
+          : demoScene.captionText;
 
-      const rawLines =
+      const rawCaps =
         candidate && Array.isArray(candidate.captionLines)
           ? candidate.captionLines
-              .map((l) => String(l || '').trim())
-              .filter(Boolean)
-              .slice(0, 2)
+              .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+              .map((c) => c.trim())
           : [];
+
+      const captionLines =
+        rawCaps.length >= 2
+          ? rawCaps.slice(0, 3)
+          : rawCaps.length === 1
+            ? [rawCaps[0], demoScene.captionLines[1] || '']
+            : demoScene.captionLines;
+
+      const rawAttribution =
+        candidate && typeof candidate.attribution === 'string' && candidate.attribution.trim()
+          ? candidate.attribution.trim()
+          : demoScene.attribution || '';
 
       return {
         sceneNumber: idx + 1,
-        durationSec: 5 as const,
+        durationSec: sceneDurationSec,
         title:
           candidate && typeof candidate.title === 'string' && candidate.title.trim()
             ? candidate.title.trim()
             : demoScene.title,
-        narration,
-        captionLines: rawLines.length > 0 ? rawLines : demoScene.captionLines,
+        captionText,
+        captionLines,
+        attribution: rawAttribution || undefined,
         visualKey,
         cameraMotion,
         transition,
@@ -929,7 +1517,7 @@ ${VISUAL_CATALOG_GUIDE}`,
       };
     });
 
-    const normalizedMood =
+    const resolvedMood =
       typeof parsed.musicMood === 'string' &&
       (VALID_MUSIC_MOODS as readonly string[]).includes(parsed.musicMood)
         ? parsed.musicMood
@@ -939,15 +1527,17 @@ ${VISUAL_CATALOG_GUIDE}`,
       status: 200,
       body: {
         demoMode: false,
+        contentMode,
         topic: rawTopic,
         language,
         title:
           typeof parsed.title === 'string' && parsed.title.trim()
             ? parsed.title.trim()
             : fallbackDemo.title,
-        sceneCount: normalizedScenes.length,
-        totalDurationSec: normalizedScenes.length * 5,
-        musicMood: normalizedMood,
+        sceneCount,
+        sceneDurationSec,
+        totalDurationSec,
+        musicMood: resolvedMood,
         sourceNote:
           typeof parsed.sourceNote === 'string' && parsed.sourceNote.trim()
             ? parsed.sourceNote.trim()
@@ -963,146 +1553,5 @@ ${VISUAL_CATALOG_GUIDE}`,
     logGeminiHandlerError('handleShortsStory', err);
     const formatted = formatGeminiError(err);
     return { status: formatted.status, body: { error: formatted.message } };
-  }
-}
-
-export async function handleShortsVoice(payload: unknown): Promise<HandlerResult> {
-  try {
-    const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
-    const rawScenes = Array.isArray(body.scenes) ? body.scenes : [];
-    const language: OutputLangCode =
-      body.language === 'hi' || body.language === 'ur' || body.language === 'hinglish'
-        ? body.language
-        : 'en';
-
-    // Process up to 4 scenes per batch call so 20-30 scene stories stream cleanly without serverless timeouts
-    const scenes = rawScenes
-      .slice(0, 4)
-      .map((item, idx) => {
-        const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-        return {
-          sceneNumber: typeof obj.sceneNumber === 'number' ? obj.sceneNumber : idx + 1,
-          narration: typeof obj.narration === 'string' ? obj.narration.trim().slice(0, 320) : '',
-        };
-      })
-      .filter((s) => s.narration.length > 0);
-
-    if (scenes.length === 0) {
-      return {
-        status: 400,
-        body: { error: 'At least one scene narration is required to generate voice audio.' },
-      };
-    }
-
-    const ttsAi = getGeminiTtsClient();
-    if (!ttsAi) {
-      return {
-        status: 200,
-        body: {
-          voiceMode: 'demo',
-          language,
-          demoNotice:
-            'Demo Voice Mode: Server GEMINI_API_KEY is not configured. Playing synchronized device voice narration (if supported) + synthesized ambient soundtrack.',
-          clips: [],
-        },
-      };
-    }
-
-    const styleByLang: Record<OutputLangCode, string> = {
-      hi: 'Calm, respectful, warm Indian Hindi documentary narrator with clear pronunciation, paced cleanly to finish within 4.5 seconds.',
-      ur: 'Dignified, warm, articulate Urdu historical documentary narrator with refined Talaffuz, paced cleanly to finish within 4.5 seconds.',
-      hinglish:
-        'Warm, clear, respectful Hinglish documentary narrator, paced cleanly to finish within 4.5 seconds.',
-      en: 'Calm, dignified, cinematic historical documentary narrator, paced cleanly to finish within 4.5 seconds.',
-    };
-
-    const voiceNameByLang: Record<OutputLangCode, string> = {
-      hi: 'Charon',
-      ur: 'Charon',
-      hinglish: 'Kore',
-      en: 'Charon',
-    };
-
-    const clipPromises = scenes.map(async (scene) => {
-      try {
-        const response = await ttsAi.models.generateContent({
-          model: GEMINI_TTS_MODEL_NAME,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: scene.narration,
-                  speechMetadata: {
-                    style: styleByLang[language],
-                  },
-                },
-              ],
-            },
-          ],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: voiceNameByLang[language],
-                },
-              },
-            },
-          },
-        });
-
-        const base64Audio =
-          response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-        if (base64Audio) {
-          return {
-            sceneNumber: scene.sceneNumber,
-            mimeType: 'audio/wav',
-            audioBase64: base64Audio,
-          };
-        }
-        return null;
-      } catch (clipErr) {
-        console.warn(`TTS generation failed for scene ${scene.sceneNumber}:`, clipErr);
-        return null;
-      }
-    });
-
-    const resolved = (await Promise.all(clipPromises)).filter(
-      (c): c is { sceneNumber: number; mimeType: string; audioBase64: string } => c !== null
-    );
-
-    if (resolved.length === 0) {
-      return {
-        status: 200,
-        body: {
-          voiceMode: 'demo',
-          language,
-          demoNotice:
-            'Demo Voice Mode: AI voice narration is temporarily unavailable right now. Playing synchronized device narration + synthesized soundtrack.',
-          clips: [],
-        },
-      };
-    }
-
-    return {
-      status: 200,
-      body: {
-        voiceMode: 'ai_tts',
-        language,
-        clips: resolved,
-      },
-    };
-  } catch (err) {
-    console.warn('handleShortsVoice fallback to demo:', err);
-    return {
-      status: 200,
-      body: {
-        voiceMode: 'demo',
-        demoNotice:
-          'Demo Voice Mode: Could not reach AI voice synthesis. Playing synchronized device voice + soundtrack.',
-        clips: [],
-      },
-    };
   }
 }

@@ -259,19 +259,19 @@ export const ISLAMIC_CREATOR_TOOLS: IslamicToolDefinition[] = [
   {
     id: 'islamic_shorts',
     indexLabel: '07',
-    name: { en: 'Animated Story Video Mode', hi: 'एनिमेटेड स्टोरी वीडियो मोड' },
-    shortName: { en: 'Animated Story', hi: 'एनिमेटेड स्टोरी' },
+    name: { en: 'Stories & Quotes Video Studio', hi: 'इस्लामी स्टोरी व कोट्स वीडियो स्टूडियो' },
+    shortName: { en: 'Story & Quotes', hi: 'स्टोरी व कोट्स' },
     tagline: {
-      en: '4–30 animated 5s scenes, synced AI voice, Hindi/Urdu/English captions, 9:16 Shorts & 16:9 Long MP4 export',
-      hi: '4 से 30 एनिमेटेड सीन (5s प्रत्येक), AI वॉइस, कैप्शन, वीडियो प्लेयर और 9:16 Shorts व 16:9 Long MP4 एक्सपोर्ट',
+      en: 'Islamic History Stories (5s/scene) & Quotes/Naseehat (6s/quote) · Soft music only, HD visuals & 9:16 / 16:9 MP4 export',
+      hi: 'इस्लामी इतिहास कहानियाँ (5s/सीन) और कोट्स व नसीहतें (6s/कोट) · केवल शांत संगीत, HD विज़ुअल्स व 9:16 / 16:9 MP4',
     },
     inputLabel: {
-      en: 'Islamic History Topic',
-      hi: 'इस्लामी इतिहास का विषय चुनें',
+      en: 'Islamic Story or Quotes Topic',
+      hi: 'इस्लामी कहानी या कोट्स का विषय चुनें',
     },
     placeholder: {
-      en: 'e.g., Battle of Badr, Hijrah to Madinah, House of Wisdom, Justice of Umar (RA)',
-      hi: 'जैसे: ग़ज़वा-ए-बद्र, हिजरत-ए-मदीना, बैतुल हिकमा, हज़रत उमर (रज़ि.) का इंसाफ़',
+      en: 'e.g., Battle of Badr, Luqman al-Hakim Naseehat, Sabr & Shukr, Honoring Parents',
+      hi: 'जैसे: ग़ज़वा-ए-बद्र, हकीम लुकमान की नसीहतें, सब्र और शुक्र, माँ-बाप की ख़िदमत',
     },
     defaultFormat: 'shorts',
     supportsFormatToggle: false,

@@ -307,8 +307,8 @@ export const HomeDashboardPage: React.FC<HomeDashboardPageProps> = ({
                   <Film className="h-4 w-4" />
                   <span>
                     {uiLang === 'hi'
-                      ? 'एनिमेटेड स्टोरी मोड (4–30 सीन)'
-                      : 'Animated Story Mode (4–30 Scenes)'}
+                      ? 'इस्लामी स्टोरी व कोट्स वीडियो'
+                      : 'Islamic Stories & Quotes Studio'}
                   </span>
                 </button>
 

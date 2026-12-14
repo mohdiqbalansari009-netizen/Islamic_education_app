@@ -158,6 +158,39 @@ export const ANIMATED_SCENE_LENGTH_OPTIONS: AnimatedSceneLengthOption[] = [
   },
 ];
 
+export const ANIMATED_QUOTE_LENGTH_OPTIONS: AnimatedSceneLengthOption[] = [
+  {
+    count: 4,
+    durationLabel: { en: '4 Quotes · 24s', hi: '4 कोट्स · 24 सेकंड' },
+    recommendedAspect: '9:16',
+    subtitle: { en: 'Quick Reel', hi: 'क्विक शॉर्ट' },
+  },
+  {
+    count: 8,
+    durationLabel: { en: '8 Quotes · 48s', hi: '8 कोट्स · 48 सेकंड' },
+    recommendedAspect: '9:16',
+    subtitle: { en: 'Full Short', hi: 'फुल शॉर्ट' },
+  },
+  {
+    count: 12,
+    durationLabel: { en: '12 Quotes · 1m 12s', hi: '12 कोट्स · 1:12 मि.' },
+    recommendedAspect: '9:16',
+    subtitle: { en: 'Wisdom Pack', hi: 'नसीहत पैक' },
+  },
+  {
+    count: 20,
+    durationLabel: { en: '20 Quotes · 2m', hi: '20 कोट्स · 2 मिनट' },
+    recommendedAspect: '16:9',
+    subtitle: { en: 'Deep Collection', hi: 'विस्तृत संग्रह' },
+  },
+  {
+    count: 30,
+    durationLabel: { en: '30 Quotes · 3m', hi: '30 कोट्स · 3 मिनट' },
+    recommendedAspect: '16:9',
+    subtitle: { en: 'Complete Series', hi: 'संपूर्ण सीरीज़' },
+  },
+];
+
 export interface AnimatedHistoryPreset {
   id: string;
   label: { en: string; hi: string };
@@ -213,5 +246,62 @@ export const ANIMATED_HISTORY_PRESETS: AnimatedHistoryPreset[] = [
     label: { en: 'Last Sermon', hi: 'ख़ुत्बा हज्जतुल विदा' },
     topic: 'The Farewell Sermon (Hajjatul Wida) — Human dignity and equality in Islam',
     mood: 'epic_percussion',
+  },
+];
+
+export const ANIMATED_QUOTE_PRESETS: AnimatedHistoryPreset[] = [
+  {
+    id: 'luqman',
+    label: { en: 'Luqman al-Hakim Naseehat', hi: 'हकीम लुकमान की नसीहतें' },
+    topic: 'Luqman al-Hakim Naseehat (Surah Luqman) — Wisdom, gratitude, humility, and honoring parents',
+    mood: 'sanctuary_ambient',
+  },
+  {
+    id: 'quran_reflections',
+    label: { en: 'Quranic Reflections', hi: 'क़ुरआन की आयतें व पैग़ाम' },
+    topic: 'Authentic Quranic reflections on mercy, reliance on Allah, and inner peace',
+    mood: 'sanctuary_ambient',
+  },
+  {
+    id: 'sahih_hadith_wisdom',
+    label: { en: 'Sahih Hadith Wisdom', hi: 'प्रमाणित हदीसों की हिकमत' },
+    topic: 'Authentic Hadith teachings on sincere intention, kindness, and controlling anger',
+    mood: 'desert_oud',
+  },
+  {
+    id: 'sabr',
+    label: { en: 'Sabr (Patience)', hi: 'सब्र की ताक़त' },
+    topic: 'Islamic Naseehat on Sabr (patience), perseverance, and trusting Allah in hardship',
+    mood: 'sanctuary_ambient',
+  },
+  {
+    id: 'shukr',
+    label: { en: 'Shukr (Gratitude)', hi: 'शुक्र और बरकत' },
+    topic: 'Islamic Quotes on Shukr (gratitude), contentment (Qanaat), and daily blessings',
+    mood: 'desert_oud',
+  },
+  {
+    id: 'namaz',
+    label: { en: 'Namaz & Sukoon', hi: 'नमाज़ और दिल का सुकून' },
+    topic: 'Islamic reminders on Namaz (Salah), peace of heart, and remembrance of Allah',
+    mood: 'sanctuary_ambient',
+  },
+  {
+    id: 'akhlaq',
+    label: { en: 'Good Character (Akhlaq)', hi: 'अच्छे अख़लाक़' },
+    topic: 'Husn-e-Akhlaq — Gentle speech, honesty, forgiveness, and noble Islamic character',
+    mood: 'desert_oud',
+  },
+  {
+    id: 'parents',
+    label: { en: 'Honoring Parents', hi: 'माँ-बाप की ख़िदमत' },
+    topic: 'Islamic wisdom on honoring mother and father, gentle words, and making Dua for parents',
+    mood: 'sanctuary_ambient',
+  },
+  {
+    id: 'life_akhirah',
+    label: { en: 'Life & Akhirah', hi: 'ज़िंदगी और आख़िरत' },
+    topic: 'Islamic reminders on valuing time, preparing for Akhirah, and leaving lasting good deeds',
+    mood: 'sanctuary_ambient',
   },
 ];

@@ -324,12 +324,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#059669] to-[#047857] border border-[#D4AF37]/60 px-5 py-2.5 text-xs font-extrabold tracking-wide text-white shadow-md hover:from-[#10B981] hover:to-[#059669] cursor-pointer"
                 >
                   <PlaySquare className="h-4 w-4 text-[#F3D88B]" />
-                  <span>CREATE ANIMATED SHORT</span>
+                  <span>
+                    {uiLang === 'hi'
+                      ? 'स्टोरी व कोट्स वीडियो बनाएँ'
+                      : 'OPEN STORY & QUOTES STUDIO'}
+                  </span>
                 </button>
                 <span className="font-mono-num text-[11px] text-[#F3D88B]">
                   {uiLang === 'hi'
-                    ? '4–30 सीन × 5s · 9:16 Shorts व 16:9 Long MP4'
-                    : '4–30 Scenes × 5s · 9:16 Shorts & 16:9 Long MP4'}
+                    ? 'इस्लामी कहानियाँ व नसीहतें · केवल शांत संगीत · 9:16 व 16:9 MP4'
+                    : 'Stories & Quotes · Soft Music Only · 9:16 & 16:9 MP4'}
                 </span>
               </div>
             </div>

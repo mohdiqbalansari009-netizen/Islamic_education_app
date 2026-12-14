@@ -1,9 +1,6 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { AnimatedAspectRatio, AnimatedShortStory } from '../types';
-import {
-  DecodedVoiceMap,
-  renderOfflineShortsAudioMix,
-} from './shortsAudioEngine';
+import { AnimatedAspectRatio, AnimatedContentMode, AnimatedShortStory } from '../types';
+import { renderOfflineShortsAudioMix } from './shortsAudioEngine';
 import {
   getStoryDurationSec,
   LoadedVisualMap,
@@ -45,18 +42,20 @@ export interface ExportVideoResult {
 }
 
 function buildSafeFilename(
+  contentMode: AnimatedContentMode,
   title: string,
   width: number,
   height: number,
   durationSec: number,
   ext: 'mp4' | 'webm'
 ): string {
+  const prefix = contentMode === 'quotes' ? 'islamic-quotes' : 'islamic-story';
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 38);
-  return `islamic-history-${width}x${height}-${durationSec}s-${slug || 'story'}.${ext}`;
+    .slice(0, 36);
+  return `${prefix}-${width}x${height}-${durationSec}s-${slug || contentMode}.${ext}`;
 }
 
 async function selectSupportedAvcCodec(
@@ -148,11 +147,9 @@ async function encodeAudioBufferToAac(
 async function exportWithWebCodecsMp4(params: {
   story: AnimatedShortStory;
   imageMap: LoadedVisualMap;
-  voiceBuffers: DecodedVoiceMap;
   aspectRatio: AnimatedAspectRatio;
   musicEnabled: boolean;
-  sfxEnabled: boolean;
-  voiceEnabled: boolean;
+  musicVolume: number;
   avcCodec: string;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
@@ -160,11 +157,9 @@ async function exportWithWebCodecsMp4(params: {
   const {
     story,
     imageMap,
-    voiceBuffers,
     aspectRatio,
     musicEnabled,
-    sfxEnabled,
-    voiceEnabled,
+    musicVolume,
     avcCodec,
     signal,
     onProgress,
@@ -176,17 +171,17 @@ async function exportWithWebCodecsMp4(params: {
   onProgress({
     stage: 'audio',
     percent: 4,
-    label: `Mixing ${totalDurationSec}s narration, music & SFX...`,
+    label: musicEnabled
+      ? `Preparing soft background music (${totalDurationSec}s)...`
+      : `Preparing silent video track (${totalDurationSec}s)...`,
   });
 
   const aacSupported = await isAacAudioSupported();
   const mixedAudio = aacSupported
     ? await renderOfflineShortsAudioMix({
         story,
-        voiceBuffers,
         musicEnabled,
-        sfxEnabled,
-        voiceEnabled,
+        musicVolume,
       })
     : null;
   const includeAudio = Boolean(aacSupported && mixedAudio);
@@ -295,7 +290,7 @@ async function exportWithWebCodecsMp4(params: {
       onProgress({
         stage: 'muxing',
         percent: 90,
-        label: `Encoding AAC audio (${totalDurationSec}s)...`,
+        label: `Encoding background music (${totalDurationSec}s)...`,
       });
       await encodeAudioBufferToAac(mixedAudio, audioEncoder, signal);
       await audioEncoder.flush();
@@ -324,14 +319,21 @@ async function exportWithWebCodecsMp4(params: {
 
     return {
       blob,
-      filename: buildSafeFilename(story.title, width, height, totalDurationSec, 'mp4'),
+      filename: buildSafeFilename(
+        story.contentMode,
+        story.title,
+        width,
+        height,
+        totalDurationSec,
+        'mp4'
+      ),
       mimeType: 'video/mp4',
       extension: 'mp4',
       aspectRatio,
       width,
       height,
       durationSec: totalDurationSec,
-      hasAudio: includeAudio,
+      hasAudio: includeAudio && musicEnabled && musicVolume > 0,
       engine: 'webcodecs_mp4',
     };
   } catch (err) {
@@ -352,22 +354,18 @@ async function exportWithWebCodecsMp4(params: {
 async function exportWithMediaRecorderFallback(params: {
   story: AnimatedShortStory;
   imageMap: LoadedVisualMap;
-  voiceBuffers: DecodedVoiceMap;
   aspectRatio: AnimatedAspectRatio;
   musicEnabled: boolean;
-  sfxEnabled: boolean;
-  voiceEnabled: boolean;
+  musicVolume: number;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
   const {
     story,
     imageMap,
-    voiceBuffers,
     aspectRatio,
     musicEnabled,
-    sfxEnabled,
-    voiceEnabled,
+    musicVolume,
     signal,
     onProgress,
   } = params;
@@ -428,17 +426,15 @@ async function exportWithMediaRecorderFallback(params: {
   let hasAudio = false;
   const mixedAudio = await renderOfflineShortsAudioMix({
     story,
-    voiceBuffers,
     musicEnabled,
-    sfxEnabled,
-    voiceEnabled,
+    musicVolume,
   });
 
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
 
-  if (mixedAudio && AudioCtx) {
+  if (mixedAudio && AudioCtx && musicEnabled && musicVolume > 0) {
     audioCtx = new AudioCtx();
     const dest = audioCtx.createMediaStreamDestination();
     const src = audioCtx.createBufferSource();
@@ -512,7 +508,14 @@ async function exportWithMediaRecorderFallback(params: {
 
   return {
     blob,
-    filename: buildSafeFilename(story.title, width, height, totalDurationSec, extension),
+    filename: buildSafeFilename(
+      story.contentMode,
+      story.title,
+      width,
+      height,
+      totalDurationSec,
+      extension
+    ),
     mimeType: selectedMime,
     extension,
     aspectRatio,
@@ -525,17 +528,16 @@ async function exportWithMediaRecorderFallback(params: {
 }
 
 /**
- * Exports a real, playable 1080×1920 (9:16 YouTube Shorts) OR 1920×1080 (16:9 Long Video)
- * MP4 containing all animated scenes (4 to 30 scenes), transitions, synced captions, narration & music.
+ * Exports a real, playable 1080×1920 (9:16 Shorts) OR 1920×1080 (16:9 Long Video)
+ * MP4 containing all animated visuals, text animations, Islamic patterns, transitions,
+ * and soft background music ONLY (ZERO voiceover!).
  */
 export async function exportAnimatedShortMp4(params: {
   story: AnimatedShortStory;
   imageMap: LoadedVisualMap;
-  voiceBuffers: DecodedVoiceMap;
   aspectRatio?: AnimatedAspectRatio;
   musicEnabled: boolean;
-  sfxEnabled: boolean;
-  voiceEnabled: boolean;
+  musicVolume: number;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
