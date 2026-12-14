@@ -1,6 +1,12 @@
 import { GenerateContentParameters, GenerateContentResponse, GoogleGenAI } from '@google/genai';
 
 export const GEMINI_MODEL_NAME = 'gemini-4-hydrogen';
+export const GEMINI_FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
+export const GEMINI_TTS_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
+
+// Brief cooldown when primary model hits a daily 429 quota limit so follow-up
+// requests go straight to the free-tier fallback model without extra latency.
+let primaryQuotaExhaustedUntil = 0;
 
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -21,6 +27,32 @@ export function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
+let cachedTtsClient: GoogleGenAI | null = null;
+let cachedTtsKey = '';
+
+/**
+ * Dedicated v1beta client for Gemini 3.8 TTS (speechMetadata & speechConfig require v1beta).
+ */
+export function getGeminiTtsClient(): GoogleGenAI | null {
+  if (!isGeminiConfigured()) {
+    return null;
+  }
+  const key = process.env.GEMINI_API_KEY!.trim();
+  if (!cachedTtsClient || cachedTtsKey !== key) {
+    cachedTtsKey = key;
+    cachedTtsClient = new GoogleGenAI({
+      apiKey: key,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return cachedTtsClient;
+}
+
 function isTransientGeminiError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
   return (
@@ -33,11 +65,16 @@ function isTransientGeminiError(err: unknown): boolean {
   );
 }
 
-/**
- * Calls ai.models.generateContent with a single graceful backoff retry on transient
- * upstream 503/500 spikes to improve reliability without exceeding serverless timeouts.
- */
-export async function generateWithRetry(
+export function isQuotaExceededError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    msg.includes('resource_exhausted') ||
+    msg.includes('429') ||
+    msg.includes('quota')
+  );
+}
+
+async function generateWithSingleModelRetry(
   ai: GoogleGenAI,
   params: GenerateContentParameters
 ): Promise<GenerateContentResponse> {
@@ -55,6 +92,42 @@ export async function generateWithRetry(
     }
   }
   throw lastError;
+}
+
+/**
+ * Calls ai.models.generateContent with:
+ * 1. A graceful backoff retry on transient upstream 503/500 spikes.
+ * 2. Automatic fallback from gemini-4-hydrogen to gemini-3.5-flash-lite if the
+ *    primary model hits a 429 RESOURCE_EXHAUSTED quota limit.
+ */
+export async function generateWithRetry(
+  ai: GoogleGenAI,
+  params: GenerateContentParameters
+): Promise<GenerateContentResponse> {
+  const isPrimaryModel = params.model === GEMINI_MODEL_NAME;
+
+  if (isPrimaryModel && Date.now() < primaryQuotaExhaustedUntil) {
+    return generateWithSingleModelRetry(ai, {
+      ...params,
+      model: GEMINI_FALLBACK_MODEL_NAME,
+    });
+  }
+
+  try {
+    return await generateWithSingleModelRetry(ai, params);
+  } catch (err) {
+    if (isPrimaryModel && isQuotaExceededError(err)) {
+      primaryQuotaExhaustedUntil = Date.now() + 10 * 60 * 1000;
+      console.warn(
+        `Gemini primary model (${GEMINI_MODEL_NAME}) reached quota limit (429); retrying with ${GEMINI_FALLBACK_MODEL_NAME}.`
+      );
+      return generateWithSingleModelRetry(ai, {
+        ...params,
+        model: GEMINI_FALLBACK_MODEL_NAME,
+      });
+    }
+    throw err;
+  }
 }
 
 /**
@@ -97,14 +170,14 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
     return {
       status: 403,
       message:
-        'Gemini API key was rejected (401/403). Please verify GEMINI_API_KEY in your server or Vercel Environment Variables.',
+        'Gemini API key was rejected (401/403). Please verify GEMINI_API_KEY in Settings > Secrets or your Vercel Environment Variables.',
     };
   }
   if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
     return {
       status: 429,
       message:
-        'Gemini AI rate limit reached (429). Please wait a moment and try again, or check your Gemini API quota.',
+        'Gemini API free-tier quota limit reached (429). Please retry shortly, or select a billing-enabled API key in Settings > Secrets for higher limits.',
     };
   }
   if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
@@ -124,4 +197,13 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
     status: 500,
     message: rawMessage || 'Unexpected error while generating AI content. Please try again.',
   };
+}
+
+export function logGeminiHandlerError(handlerName: string, err: unknown): void {
+  const formatted = formatGeminiError(err);
+  if (formatted.status === 429 || formatted.status === 503 || formatted.status === 403) {
+    console.warn(`${handlerName} upstream status ${formatted.status}: ${formatted.message}`);
+    return;
+  }
+  console.error(`Error in ${handlerName}:`, err);
 }

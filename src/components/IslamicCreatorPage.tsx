@@ -33,6 +33,7 @@ import {
 } from '../types';
 import { postApiJson } from '../utils/apiClient';
 import { copyText, shareContent } from '../utils/studioShare';
+import { AnimatedShortsMaker } from './AnimatedShortsMaker';
 import { IslamicThumbnailCanvas } from './IslamicThumbnailCanvas';
 
 interface IslamicCreatorPageProps {
@@ -312,9 +313,25 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A7C4B8]">
                 {uiLang === 'hi'
-                  ? 'हिंदी, उर्दू, अंग्रेज़ी और हिंग्लिश में प्रामाणिक क़ुरआन SEO, सहीह बुखारी हदीस स्क्रिप्ट, सीरत-उन-नबी ﷺ, डॉक्यूमेंट्री, नात SEO, जुमा स्पेशल और मुफ़्त HD थंबनेल बनाएँ।'
-                  : 'Craft dignified Quran SEO, verified Sahih Hadith scripts, Seerat-un-Nabi ﷺ episodes, history documentaries, Naat SEO, Jummah specials, Hindi ↔ Urdu conversions, and free non-figurative HD thumbnails.'}
+                  ? 'हिंदी, उर्दू, अंग्रेज़ी और हिंग्लिश में प्रामाणिक क़ुरआन SEO, सहीह बुखारी हदीस स्क्रिप्ट, सीरत-उन-नबी ﷺ, डॉक्यूमेंट्री, नात SEO, जुमा स्पेशल और तैयार 20-सेकंड Animated Islamic Shorts बनाएँ।'
+                  : 'Craft dignified Quran SEO, verified Sahih Hadith scripts, Seerat-un-Nabi ﷺ episodes, history documentaries, Naat SEO, Jummah specials, and ready-to-play 20-second Animated Islamic History Shorts.'}
               </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelectTool('islamic_shorts')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#059669] to-[#047857] border border-[#D4AF37]/60 px-5 py-2.5 text-xs font-extrabold tracking-wide text-white shadow-md hover:from-[#10B981] hover:to-[#059669] cursor-pointer"
+                >
+                  <PlaySquare className="h-4 w-4 text-[#F3D88B]" />
+                  <span>CREATE ANIMATED SHORT</span>
+                </button>
+                <span className="font-mono-num text-[11px] text-[#F3D88B]">
+                  {uiLang === 'hi'
+                    ? '4 सीन × 5s = 20s · 1080×1920 MP4'
+                    : '4 Scenes × 5s = 20s · 1080×1920 MP4'}
+                </span>
+              </div>
             </div>
 
             {/* Authenticity Charter Strip (Unboxed clean metadata) */}
@@ -474,6 +491,17 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
           )}
         </div>
 
+        {/* Tool 07: Dedicated Ready-to-Play Animated Islamic History Shorts Maker */}
+        {activeToolId === 'islamic_shorts' ? (
+          <div className="mt-6">
+            <AnimatedShortsMaker
+              uiLang={uiLang}
+              initialTopic={inputText}
+              onSaveProject={onSaveProject}
+            />
+          </div>
+        ) : (
+        <>
         {/* Input Form */}
         <form onSubmit={handleGenerate} className="mt-6 space-y-5">
           {/* Special Conversion Direction Switcher for Tool 9 */}
@@ -1426,6 +1454,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               )}
             </div>
           </div>
+        )}
+        </>
         )}
       </section>
     </div>

@@ -5,6 +5,7 @@ import {
   generateWithRetry,
   getGeminiClient,
   isGeminiConfigured,
+  logGeminiHandlerError,
   parseModelJson,
 } from './geminiService';
 import {
@@ -46,7 +47,15 @@ export function handleHealth(): HandlerResult {
       geminiConfigured: isGeminiConfigured(),
       youtubeApiConfigured: isYouTubeApiConfigured(),
       mode: isGeminiConfigured() ? 'live_ai' : 'demo_mode',
-      endpoints: ['/api/health', '/api/seo', '/api/content', '/api/growth', '/api/islamic'],
+      endpoints: [
+        '/api/health',
+        '/api/seo',
+        '/api/content',
+        '/api/growth',
+        '/api/islamic',
+        '/api/shorts-story',
+        '/api/shorts-voice',
+      ],
     },
   };
 }
@@ -148,7 +157,7 @@ Requirements:
     const parsed = parseModelJson<Record<string, unknown>>(response.text);
     return { status: 200, body: { ...parsed, demoMode: false } };
   } catch (err) {
-    console.error('Error in handleSeo:', err);
+    logGeminiHandlerError('handleSeo', err);
     const formatted = formatGeminiError(err);
     return { status: formatted.status, body: { error: formatted.message } };
   }
@@ -303,7 +312,7 @@ ${islamicRule}`;
     const parsed = parseModelJson<Record<string, unknown>>(response.text);
     return { status: 200, body: { ...parsed, demoMode: false } };
   } catch (err) {
-    console.error('Error in handleContent:', err);
+    logGeminiHandlerError('handleContent', err);
     const formatted = formatGeminiError(err);
     return { status: formatted.status, body: { error: formatted.message } };
   }
@@ -471,7 +480,7 @@ Provide:
       },
     };
   } catch (err) {
-    console.error('Error in handleGrowth:', err);
+    logGeminiHandlerError('handleGrowth', err);
     const formatted = formatGeminiError(err);
     return { status: formatted.status, body: { error: formatted.message } };
   }
@@ -994,7 +1003,7 @@ ${shortsSchemaNote}`;
       },
     };
   } catch (err) {
-    console.error('Error in handleIslamic:', err);
+    logGeminiHandlerError('handleIslamic', err);
     const formatted = formatGeminiError(err);
     return { status: formatted.status, body: { error: formatted.message } };
   }

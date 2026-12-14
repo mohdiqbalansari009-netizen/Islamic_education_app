@@ -259,40 +259,34 @@ export const ISLAMIC_CREATOR_TOOLS: IslamicToolDefinition[] = [
   {
     id: 'islamic_shorts',
     indexLabel: '07',
-    name: { en: 'Islamic History Shorts Creator', hi: 'इस्लामिक हिस्ट्री शॉर्ट्स क्रिएटर' },
-    shortName: { en: 'History Shorts', hi: 'इस्लामिक शॉर्ट्स' },
+    name: { en: 'Animated Islamic Shorts Maker', hi: 'एनिमेटेड इस्लामिक शॉर्ट्स मेकर' },
+    shortName: { en: 'Animated Shorts', hi: 'एनिमेटेड शॉर्ट्स' },
     tagline: {
-      en: 'Complete 3–4 page vertical 9:16 workflow with narration, captions & separate non-figurative image prompts per page',
-      hi: '9:16 वर्टिकल फ़ॉर्मेट में 3–4 पेज का पूरा वर्कफ़्लो — हर पेज की स्क्रिप्ट, कैप्शन और अलग इमेज प्रॉम्प्ट सहित',
+      en: 'Ready-to-play 20s animated story (4 × 5s scenes), synced voice narration, captions & 1080×1920 MP4 export',
+      hi: '4 एनिमेटेड सीन (प्रत्येक 5s · कुल 20s), वॉइस नैरेशन, सबटाइटल, वीडियो प्लेयर और 1080×1920 MP4 एक्सपोर्ट',
     },
     inputLabel: {
-      en: 'Islamic History Event, Seerah Moment or Reminder Topic',
-      hi: 'इस्लामी इतिहास की घटना, सीरत वाक़िया या शॉर्ट्स विषय लिखें',
+      en: 'Islamic History Topic',
+      hi: 'इस्लामी इतिहास का विषय चुनें',
     },
     placeholder: {
-      en: 'e.g., Battle of Badr turning point, Hijrah to Madinah, House of Wisdom in Baghdad, Justice of Umar (RA)',
-      hi: 'जैसे: ग़ज़वा-ए-बद्र का सबक़, हिजरत-ए-मदीना, बैतुल हिकमा बग़दाद, हज़रत उमर (रज़ि.) का इंसाफ़',
+      en: 'e.g., Battle of Badr, Hijrah to Madinah, House of Wisdom, Justice of Umar (RA)',
+      hi: 'जैसे: ग़ज़वा-ए-बद्र, हिजरत-ए-मदीना, बैतुल हिकमा, हज़रत उमर (रज़ि.) का इंसाफ़',
     },
-    subOptionLabel: { en: 'Shorts Page Workflow (9:16)', hi: 'शॉर्ट्स पेज वर्कफ़्लो (9:16)' },
-    subOptions: [
-      { value: '4 Pages (Complete 55s Story)', label: { en: '4 Pages · Complete 9:16 Story', hi: '4 पेज · पूर्ण 9:16 स्टोरी' } },
-      { value: '3 Pages (Crisp 40s Short)', label: { en: '3 Pages · Crisp 9:16 Short', hi: '3 पेज · संक्षिप्त 9:16 शॉर्ट' } },
-      { value: '4 Pages (Direct Hadith & Lesson)', label: { en: '4 Pages · Hadith & Lesson', hi: '4 पेज · हदीस व सबक़' } },
-    ],
     defaultFormat: 'shorts',
     supportsFormatToggle: false,
     examples: [
       {
         label: { en: 'Battle of Badr', hi: 'ग़ज़वा-ए-बद्र' },
-        seed: 'Battle of Badr (2 AH) — Patience, unity, and reliance on Allah in authentic Islamic history',
+        seed: 'Battle of Badr (2 AH) — Patience, unity, and reliance on Allah',
       },
       {
         label: { en: 'Hijrah to Madinah', hi: 'हिजरत-ए-मदीना' },
-        seed: 'Hijrah to Madinah and the brotherhood of Ansar and Muhajirun',
+        seed: 'The Hijrah to Madinah and the brotherhood of Ansar and Muhajirun',
       },
       {
         label: { en: 'House of Wisdom', hi: 'बैतुल हिकमा' },
-        seed: 'Bayt al-Hikmah (House of Wisdom) — How Islamic scholars preserved knowledge for the world',
+        seed: 'Bayt al-Hikmah (House of Wisdom) in Baghdad and the Golden Age of Science',
       },
     ],
   },

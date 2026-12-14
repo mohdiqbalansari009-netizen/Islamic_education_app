@@ -173,3 +173,77 @@ export interface StudioPrefill {
   contentMode?: ContentToolMode;
   islamicTool?: IslamicToolId;
 }
+
+export type AnimatedVisualKey =
+  | 'mountain_dawn'
+  | 'desert_oasis'
+  | 'manuscript_desk'
+  | 'house_of_wisdom'
+  | 'courtyard_sanctuary'
+  | 'emerald_arch'
+  | 'lantern_hall'
+  | 'golden_citadel';
+
+export type AnimatedCameraMotion =
+  | 'zoom_in'
+  | 'pan_right'
+  | 'pan_left'
+  | 'zoom_out_parallax';
+
+export type AnimatedTransitionType =
+  | 'crossfade'
+  | 'gold_wipe'
+  | 'zoom_dissolve'
+  | 'lantern_glow';
+
+export type AnimatedAmbientEffect =
+  | 'golden_dust'
+  | 'crescent_stars'
+  | 'warm_embers'
+  | 'light_rays';
+
+export type AnimatedSfxCue = 'whoosh' | 'chime' | 'page_turn' | 'deep_drum';
+
+export type AnimatedMusicMood =
+  | 'sanctuary_ambient'
+  | 'desert_oud'
+  | 'epic_percussion';
+
+export interface AnimatedShortScene {
+  sceneNumber: number;
+  durationSec: 5;
+  title: string;
+  narration: string;
+  captionLines: string[];
+  visualKey: AnimatedVisualKey;
+  cameraMotion: AnimatedCameraMotion;
+  transition: AnimatedTransitionType;
+  ambientEffect: AnimatedAmbientEffect;
+  sfxCue: AnimatedSfxCue;
+}
+
+export interface AnimatedShortStory {
+  topic: string;
+  language: OutputLanguage;
+  title: string;
+  totalDurationSec: number;
+  musicMood: AnimatedMusicMood;
+  sourceNote: string;
+  unverifiedNote: string;
+  scenes: AnimatedShortScene[];
+  demoMode?: boolean;
+  demoNotice?: string;
+}
+
+export interface ShortsVoiceClip {
+  sceneNumber: number;
+  mimeType: string;
+  audioBase64: string;
+}
+
+export interface ShortsVoiceResponse {
+  voiceMode: 'ai_tts' | 'demo';
+  language: OutputLanguage;
+  clips: ShortsVoiceClip[];
+  demoNotice?: string;
+}
