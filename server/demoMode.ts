@@ -357,10 +357,12 @@ export function buildDemoIslamicResponse(params: {
   format: 'shorts' | 'long';
   outputLang: string;
   conversionDirection?: 'hi_to_ur' | 'ur_to_hi';
+  subOption?: string;
 }) {
-  const { toolId, input, format, outputLang, conversionDirection } = params;
+  const { toolId, input, format, outputLang, conversionDirection, subOption } = params;
   const cleanInput = input.trim();
   const isShorts = format === 'shorts';
+  const shortsPageCount = subOption && subOption.startsWith('3 Pages') ? 3 : 4;
 
   if (toolId === 'hi_ur_converter') {
     const isHiToUr = conversionDirection !== 'ur_to_hi';
@@ -409,6 +411,295 @@ export function buildDemoIslamicResponse(params: {
         'Keep Islamic honorifics (ﷺ / عليه السلام / رضي الله عنه) respectful and intact in both Hindi and Urdu.',
       ],
       whatsappShareText: cleanInput,
+      shortsPages: [],
+    };
+  }
+
+  if (toolId === 'islamic_shorts') {
+    const isUrdu = outputLang === 'ur';
+    const isHindi = outputLang === 'hi';
+    const isHinglish = outputLang === 'hinglish';
+
+    const allPages = isUrdu
+      ? [
+          {
+            pageNumber: 1,
+            pageTitle: 'صفحہ 1: آغاز اور توجہ حاصل کرنے والا سوال',
+            duration: shortsPageCount === 3 ? '0:00–0:12' : '0:00–0:10',
+            aspectRatio: '9:16' as const,
+            narration: `کیا آپ جانتے ہیں کہ اسلامی تاریخ میں "${cleanInput}" سے ہمیں صبر، حکمت اور توکل کا کیا عظیم سبق ملتا ہے؟ آئیے مستند تاریخی تناظر میں دیکھتے ہیں۔`,
+            onScreenText: `${cleanInput} — اہم تاریخی سبق`,
+            imagePrompt: `9:16 vertical portrait cinematic illustration of a grand emerald-green Islamic mosque archway at dawn with warm brass lanterns glowing softly, golden dust motes in morning light, atmospheric depth, ultra-detailed non-figurative Islamic architecture, zero human or Prophet depictions, negative space in upper center for vertical Urdu captions.`,
+          },
+          {
+            pageNumber: 2,
+            pageTitle: 'صفحہ 2: مستند تاریخی پسِ منظر اور حوالہ',
+            duration: shortsPageCount === 3 ? '0:12–0:28' : '0:10–0:24',
+            aspectRatio: '9:16' as const,
+            narration: `جب بھی ہم "${cleanInput}" کا مطالعہ کرتے ہیں تو سب سے پہلے قرآنِ مجید، صحیح بخاری اور مستند کتبِ سیرت (جیسے ابنِ ہشام اور ابنِ کثیر) کو الگ الگ پہچان کر پیش کرنا ضروری ہے۔`,
+            onScreenText: 'مستند حوالہ: قرآن، صحیح بخاری اور کتبِ سیرت',
+            imagePrompt: `9:16 vertical portrait close-up of an antique wooden calligraphy desk with open classical parchment manuscripts, brass inkwell, reed qalam pen, and soft warm oil-lamp glow over emerald geometric tile inlay, museum documentary aesthetic, strictly non-figurative, clean lower-third caption space.`,
+          },
+          {
+            pageNumber: 3,
+            pageTitle: shortsPageCount === 3 ? 'صفحہ 3: عملی سبق اور اختتام' : 'صفحہ 3: فیصلہ کن موڑ اور ایمان افروز پیغام',
+            duration: shortsPageCount === 3 ? '0:28–0:42' : '0:24–0:40',
+            aspectRatio: '9:16' as const,
+            narration:
+              shortsPageCount === 3
+                ? `"${cleanInput}" ہمیں سکھاتا ہے کہ مشکل حالات میں بھی سچائی، صبر اور اللہ پر بھروسہ کامیابی کی کنجی ہے۔ مستند اسلامی تاریخ کے لیے چینل کو سبسکرائب کریں۔`
+                : `اس واقعے کا سب سے بڑا موڑ یہ ہے کہ ظاہری اسباب کم ہونے کے باوجود اخلاص، اتحاد اور اللہ پر کامل بھروسے نے تاریخ کا رخ بدل دیا۔`,
+            onScreenText: shortsPageCount === 3 ? 'صبر، سچائی اور توکل — سبسکرائب کریں' : 'اخلاص، اتحاد اور توکل کی قوت',
+            imagePrompt: `9:16 vertical portrait wide atmospheric shot of golden Hijaz desert dunes under a dramatic amber-and-indigo twilight sky with a distant peaceful minaret silhouette on the horizon, cinematic documentary lighting, strictly non-figurative landscape, zero human figures.`,
+          },
+          {
+            pageNumber: 4,
+            pageTitle: 'صفحہ 4: آج کے لیے عملی پیغام اور دعا',
+            duration: '0:40–0:55',
+            aspectRatio: '9:16' as const,
+            narration: `آج کی زندگی میں "${cleanInput}" کا سبق یہی ہے کہ ہم علم، عدل اور حسنِ اخلاق کو اپنائیں۔ اللہ ہمیں مستند علم پر عمل کی توفیق دے — آمین۔`,
+            onScreenText: 'مستند تاریخ سیکھیں · شیئر اور سبسکرائب کریں',
+            imagePrompt: `9:16 vertical portrait serene night view of an illuminated Islamic geometric courtyard under a deep starlit sky with glowing golden crescent light reflections in still water, emerald and antique gold color palette, strictly non-figurative, balanced space for vertical end-screen CTA.`,
+          },
+        ]
+      : isHindi
+        ? [
+            {
+              pageNumber: 1,
+              pageTitle: 'पेज 1: दमदार शुरुआत (Hook)',
+              duration: shortsPageCount === 3 ? '0:00–0:12' : '0:00–0:10',
+              aspectRatio: '9:16' as const,
+              narration: `क्या आप जानते हैं कि इस्लामी इतिहास में "${cleanInput}" से हमें सब्र, हिकमत और ईमान का कितना बड़ा सबक़ मिलता है? आइए प्रामाणिक संदर्भ के साथ समझते हैं।`,
+              onScreenText: `${cleanInput} — ऐतिहासिक सबक़`,
+              imagePrompt: `9:16 vertical portrait cinematic illustration of a grand emerald-green Islamic mosque archway at dawn illuminated by warm brass lanterns, golden morning light rays, atmospheric depth, strictly non-figurative Islamic architecture, zero depictions of Prophets or human figures, clean upper center space for vertical Hindi captions.`,
+            },
+            {
+              pageNumber: 2,
+              pageTitle: 'पेज 2: प्रामाणिक ऐतिहासिक संदर्भ',
+              duration: shortsPageCount === 3 ? '0:12–0:28' : '0:10–0:24',
+              aspectRatio: '9:16' as const,
+              narration: `"${cleanInput}" को समझते समय हमेशा क़ुरआन, सहीह बुखारी और क्लासिकल सीरत व इतिहास की किताबों (इब्न हिशाम, इब्न कसीर) के हवालों को स्पष्ट रूप से अलग पहचानना चाहिए।`,
+              onScreenText: 'प्रामाणिक स्रोत: क़ुरआन · सहीह बुखारी · सीरत',
+              imagePrompt: `9:16 vertical portrait close-up of an antique Islamic scholar's wooden desk with parchment manuscripts, brass inkwell, bamboo qalam pen, and soft warm lantern glow on dark emerald geometric patterns, documentary realism, strictly non-figurative.`,
+            },
+            {
+              pageNumber: 3,
+              pageTitle: shortsPageCount === 3 ? 'पेज 3: मुख्य सीख और समापन' : 'पेज 3: निर्णायक मोड़ और मुख्य सीख',
+              duration: shortsPageCount === 3 ? '0:28–0:42' : '0:24–0:40',
+              aspectRatio: '9:16' as const,
+              narration:
+                shortsPageCount === 3
+                  ? `"${cleanInput}" हमें सिखाता है कि कठिन दौर में भी सच्चाई, सब्र और अल्लाह पर भरोसा ही असली ताक़त है। प्रामाणिक इस्लामी इतिहास के लिए सब्सक्राइब करें।`
+                  : `इस ऐतिहासिक दौर का सबसे बड़ा मोड़ यह था कि सीमित साधनों के बावजूद एकता, नेक नियत और सब्र ने इतिहास को नई दिशा दी।`,
+              onScreenText: shortsPageCount === 3 ? 'सब्र, एकता और सच्चाई · सब्सक्राइब करें' : 'एकता, सब्र और भरोसे का निर्णायक मोड़',
+              imagePrompt: `9:16 vertical portrait sweeping cinematic view of golden Hijaz desert dunes under a twilight amber and deep emerald sky with a peaceful distant mosque minaret silhouette, documentary color grading, strictly non-figurative landscape, zero human figures.`,
+            },
+            {
+              pageNumber: 4,
+              pageTitle: 'पेज 4: आज का सबक़ और दुआ (CTA)',
+              duration: '0:40–0:55',
+              aspectRatio: '9:16' as const,
+              narration: `आज के दौर में "${cleanInput}" का संदेश यही है कि हम इल्म, इंसाफ़ और अच्छे अख़लाक़ को अपनी ज़िंदगी का हिस्सा बनाएँ। इस प्रामाणिक शॉर्ट को ज़रूर शेयर करें।`,
+              onScreenText: 'सच्चा इतिहास जानें · शेयर व सब्सक्राइब करें',
+              imagePrompt: `9:16 vertical portrait peaceful night scene of an ornate emerald-and-gold Islamic courtyard reflecting warm lantern glow and a starry night sky in calm water, refined geometric border lighting, strictly non-figurative, clear safe zone for vertical captions.`,
+            },
+          ]
+        : isHinglish
+          ? [
+              {
+                pageNumber: 1,
+                pageTitle: 'Page 1: Opening Hook (9:16)',
+                duration: shortsPageCount === 3 ? '0:00–0:12' : '0:00–0:10',
+                aspectRatio: '9:16' as const,
+                narration: `Kya aap jaante hain ki Islamic history mein "${cleanInput}" humein sabr, hikmat aur yaqeen ka kaunsa bada sabaq deta hai? Aaiye authentic context samajhte hain.`,
+                onScreenText: `${cleanInput} — Authentic History`,
+                imagePrompt: `9:16 vertical portrait cinematic view of an emerald-green Islamic sanctuary archway at dawn lit by glowing brass lanterns, golden volumetric sunbeams, ultra-detailed non-figurative architecture, zero depictions of Prophets or people.`,
+              },
+              {
+                pageNumber: 2,
+                pageTitle: 'Page 2: Verified Context & Sources',
+                duration: shortsPageCount === 3 ? '0:12–0:28' : '0:10–0:24',
+                aspectRatio: '9:16' as const,
+                narration: `"${cleanInput}" par baat karte waqt hamesha Quran, Sahih al-Bukhari aur classical Seerah books (Ibn Hisham, Ibn Kathir) ke references ko clear alag mention karna zaroori hai.`,
+                onScreenText: 'Verified Sources · Zero Fake Claims',
+                imagePrompt: `9:16 vertical portrait close-up of antique historical manuscripts, brass inkwell, reed pen, and warm candlelight on a carved walnut desk with emerald geometric inlay, cinematic documentary look, strictly non-figurative.`,
+              },
+              {
+                pageNumber: 3,
+                pageTitle: shortsPageCount === 3 ? 'Page 3: Core Lesson & CTA' : 'Page 3: Turning Point & Key Insight',
+                duration: shortsPageCount === 3 ? '0:28–0:42' : '0:24–0:40',
+                aspectRatio: '9:16' as const,
+                narration:
+                  shortsPageCount === 3
+                    ? `"${cleanInput}" ka sabse bada sabaq hai ki mushkil waqt mein bhi sachai, sabr aur Allah par bharosa kamyabi deta hai. Authentic Islamic history ke liye subscribe karein.`
+                    : `Is waqiye ka sabse bada turning point yeh tha ki kam wasail ke bawajood ittehad, ikhlas aur sabr ne tareekh ka rukh badal diya.`,
+                onScreenText: shortsPageCount === 3 ? 'Sabr aur Yaqeen · Subscribe Now' : 'Turning Point: Sabr & Unity',
+                imagePrompt: `9:16 vertical portrait panoramic twilight view of Hijaz desert dunes bathed in warm gold and deep teal light with a distant minaret silhouette on the horizon, strictly non-figurative landscape, zero human figures.`,
+              },
+              {
+                pageNumber: 4,
+                pageTitle: 'Page 4: Modern Takeaway & Outro CTA',
+                duration: '0:40–0:55',
+                aspectRatio: '9:16' as const,
+                narration: `Aaj ke waqt mein "${cleanInput}" humein ilm, insaaf aur behtareen akhlaq apnane ki yaad dilata hai. Is authentic Short ko share aur save zaroor karein.`,
+                onScreenText: 'Share Authentic Islamic History',
+                imagePrompt: `9:16 vertical portrait tranquil starlit Islamic courtyard with emerald marble arches, antique gold lantern reflections in still water, peaceful night ambiance, strictly non-figurative with central safe caption space.`,
+              },
+            ]
+          : [
+              {
+                pageNumber: 1,
+                pageTitle: 'Page 1: Opening Hook (9:16)',
+                duration: shortsPageCount === 3 ? '0:00–0:12' : '0:00–0:10',
+                aspectRatio: '9:16' as const,
+                narration: `What timeless lesson of patience, wisdom, and faith does "${cleanInput}" reveal in authentic Islamic history? Let us examine the verified context clearly.`,
+                onScreenText: `${cleanInput} — Verified History`,
+                imagePrompt: `9:16 vertical portrait cinematic illustration of a grand emerald marble Islamic mosque archway at dawn illuminated by warm brass lanterns, soft volumetric golden light rays, museum-grade non-figurative architecture, zero depictions of Prophets or human figures, clear central caption zone.`,
+              },
+              {
+                pageNumber: 2,
+                pageTitle: 'Page 2: Authentic Historical Context',
+                duration: shortsPageCount === 3 ? '0:12–0:28' : '0:10–0:24',
+                aspectRatio: '9:16' as const,
+                narration: `When studying "${cleanInput}", responsible historians distinguish primary Quranic and Sahih al-Bukhari narrations from classical Seerah and history works like Ibn Hisham and Ibn Kathir.`,
+                onScreenText: 'Quran · Sahih al-Bukhari · Classical Seerah',
+                imagePrompt: `9:16 vertical portrait close-up of an antique Islamic scholar's desk with aged parchment scrolls, brass inkwell, reed qalam pen, and warm lantern illumination against emerald geometric woodwork, documentary realism, strictly non-figurative.`,
+              },
+              {
+                pageNumber: 3,
+                pageTitle: shortsPageCount === 3 ? 'Page 3: Core Takeaway & CTA' : 'Page 3: Key Turning Point & Lesson',
+                duration: shortsPageCount === 3 ? '0:28–0:42' : '0:24–0:40',
+                aspectRatio: '9:16' as const,
+                narration:
+                  shortsPageCount === 3
+                    ? `"${cleanInput}" reminds us that sincerity, patience, and trust in Allah endure beyond every hardship. Subscribe for verified, respectful Islamic history Shorts.`
+                    : `The decisive turning point in "${cleanInput}" was never material advantage alone—it was steadfast patience, moral discipline, and sincere reliance on Allah.`,
+                onScreenText: shortsPageCount === 3 ? 'Patience & Trust · Subscribe' : 'Turning Point: Sincerity & Steadfastness',
+                imagePrompt: `9:16 vertical portrait atmospheric wide shot of golden Hijaz desert dunes beneath a rich amber-and-indigo twilight sky with a calm distant minaret silhouette on the horizon, cinematic documentary lighting, strictly non-figurative landscape, zero human figures.`,
+              },
+              {
+                pageNumber: 4,
+                pageTitle: 'Page 4: Modern Reflection & Outro CTA',
+                duration: '0:40–0:55',
+                aspectRatio: '9:16' as const,
+                narration: `Carry the lesson of "${cleanInput}" into daily life through knowledge, justice, and noble character. Share this verified Short and subscribe for more authentic Islamic history.`,
+                onScreenText: 'Learn & Share Verified History',
+                imagePrompt: `9:16 vertical portrait serene starlit Islamic mosque courtyard with emerald stone arches, glowing antique gold lanterns reflected in still water, refined geometric illumination, strictly non-figurative, balanced safe space for vertical end-screen captions.`,
+              },
+            ];
+
+    const shortsPages = allPages.slice(0, shortsPageCount);
+    const combinedScript = shortsPages
+      .map(
+        (p) =>
+          `[${p.pageTitle} | ${p.duration} | ${p.aspectRatio}]\n${p.narration}\nOn-Screen Caption: ${p.onScreenText}`
+      )
+      .join('\n\n');
+
+    return {
+      demoMode: true,
+      demoNotice: DEMO_MODE_NOTICE,
+      toolId,
+      headline: isUrdu
+        ? `${cleanInput} — ${shortsPageCount} صفحات کا 9:16 اسلامی ہسٹری شارٹ (ڈیمو موڈ)`
+        : isHindi
+          ? `${cleanInput} — ${shortsPageCount}-पेज 9:16 इस्लामी इतिहास शॉर्ट्स (डेमो मोड)`
+          : `${cleanInput} — ${shortsPageCount}-Page 9:16 Islamic History Short (Demo Mode)`,
+      primaryContent: combinedScript,
+      shortsPages,
+      arabicNote:
+        'Verification Reminder: Always copy exact Arabic Quranic verses from a verified printed Mushaf and confirm exact Hadith numbering in Sahih al-Bukhari or Sahih Muslim before placing Arabic text on screen.',
+      titles: isUrdu
+        ? [
+            { title: `${cleanInput} — 60 سیکنڈ میں مستند اسلامی تاریخ`, angle: 'History Short' },
+            { title: `${cleanInput} کا عظیم سبق | مستند حوالہ`, angle: 'Verified Reflection' },
+            { title: `کیا آپ ${cleanInput} کا اصل سبق جانتے ہیں؟ #Shorts`, angle: 'Curiosity Hook' },
+            { title: `${cleanInput} — صبر اور حکمت کی مثال`, angle: 'Character Lesson' },
+            { title: `اسلامی تاریخ: ${cleanInput} (9:16 شارٹس)`, angle: 'Series Format' },
+          ]
+        : isHindi
+          ? [
+              { title: `${cleanInput} — 60 सेकंड में प्रामाणिक इस्लामी इतिहास`, angle: 'History Short' },
+              { title: `${cleanInput} का असली सबक़ | सही संदर्भ`, angle: 'Verified Reflection' },
+              { title: `क्या आप ${cleanInput} का यह सबक़ जानते हैं? #Shorts`, angle: 'Curiosity Hook' },
+              { title: `${cleanInput} — सब्र और हिकमत की मिसाल`, angle: 'Character Lesson' },
+              { title: `इस्लामी इतिहास: ${cleanInput} (9:16 शॉर्ट्स)`, angle: 'Series Format' },
+            ]
+          : [
+              { title: `${cleanInput} in 60 Seconds | Authentic Islamic History`, angle: 'History Short' },
+              { title: `The Real Lesson of ${cleanInput} #Shorts`, angle: 'Curiosity Hook' },
+              { title: `${cleanInput} — Verified Context & Takeaway`, angle: 'Authority & Trust' },
+              { title: `How ${cleanInput} Inspires Patience & Wisdom`, angle: 'Practical Reflection' },
+              { title: `Islamic History Shorts: ${cleanInput}`, angle: 'Series Format' },
+            ],
+      description: `${cleanInput} — ${shortsPageCount}-Page 9:16 Islamic History Short prepared with strict source verification.\n\nAlways distinguish Quran & Sahih al-Bukhari narrations from classical Seerah and history works.\n\n#Shorts #IslamicShorts #IslamicHistory #Seerah`,
+      hashtags: [
+        '#Shorts',
+        '#IslamicShorts',
+        '#IslamicHistory',
+        '#SeeratUnNabi',
+        '#SahihBukhari',
+        '#Quran',
+        '#HindiIslamic',
+        '#UrduIslamic',
+        '#AuthenticIslam',
+        '#Deen',
+      ],
+      tags: [
+        cleanInput,
+        `${cleanInput} shorts`,
+        'islamic history shorts',
+        'islamic shorts 9:16',
+        'sahih bukhari',
+        'seerat un nabi',
+        'hindi islamic history',
+        'urdu islamic history',
+      ],
+      references: [
+        {
+          sourceType: 'Sahih al-Bukhari' as const,
+          citation: 'Kitab al-Maghazi & Kitab al-Manaqib — Check primary Sahih narrations first',
+          authenticityLabel: 'Primary Hadith Standard',
+          notes: 'Always cite exact Sahih al-Bukhari book and Hadith number when quoting a Hadith directly.',
+        },
+        {
+          sourceType: 'Classical Seerah / History' as const,
+          citation: 'Ibn Hisham (Sirah), Ibn Kathir (Al-Bidayah wan-Nihayah), Ar-Raheeq Al-Makhtum',
+          authenticityLabel: 'Classical Historiography',
+          notes: 'Clearly distinguish classical historical narratives from Sahih Hadith and avoid unverified claims.',
+        },
+      ],
+      sourceClassification:
+        'Demo Mode Authenticity Framework: Strictly separates Noble Quran, Sahih al-Bukhari, Sahih Muslim, and Classical Seerah/History books. Zero invented verses, Hadith numbers, or Prophet depictions.',
+      unverifiedWarning:
+        'Verify any specific date, narrator, or quote against printed Sahih al-Bukhari / Mushaf before publishing. Add GEMINI_API_KEY on the server for tailored live AI generation.',
+      scenePrompts: shortsPages.map((p) => ({
+        timestamp: p.duration,
+        visualPrompt: p.imagePrompt,
+        cameraCue: 'Slow vertical 9:16 Ken Burns push-in',
+        audioCue: 'Calm respectful voiceover (-14 LUFS) + subtle ambient room tone',
+      })),
+      thumbnailTexts: isUrdu
+        ? ['مستند تاریخ', 'اہم سبق', '9:16 شارٹس', 'سچا حوالہ']
+        : isHindi
+          ? ['प्रामाणिक इतिहास', 'अहम सबक़', '9:16 शॉर्ट्स', 'सच्चा संदर्भ']
+          : ['VERIFIED HISTORY', '60s LESSON', '9:16 SHORTS', 'TRUE CONTEXT'],
+      thumbnailConcept: {
+        primaryText: isUrdu ? 'مستند تاریخ' : isHindi ? 'प्रामाणिक इतिहास' : 'VERIFIED HISTORY',
+        secondaryText: `${cleanInput.slice(0, 40)}`,
+        badgeText: '9:16 SHORTS',
+        suggestedPalette: 'islamic' as const,
+        artDirection:
+          'Vertical 9:16 emerald marble arch and antique gold geometric frame with crisp center-safe typography. Strictly non-figurative—zero depictions of Prophets.',
+      },
+      transliterationGuide: '',
+      practicalTips: [
+        'Keep vertical 9:16 captions centered in the middle safe zone so YouTube Shorts UI buttons never cover your text.',
+        'Generate a separate visual using each page’s dedicated 9:16 image prompt to maintain fresh scene changes every 10–14 seconds.',
+        'Display your exact verified source (e.g., Sahih al-Bukhari or Classical Seerah) cleanly at the bottom of Page 2.',
+        'Configure GEMINI_API_KEY in Vercel Environment Variables to unlock tailored live AI scripts for any historical event.',
+      ],
+      whatsappShareText: `${cleanInput} — ${shortsPageCount}-Page 9:16 Islamic History Short ready to record.`,
     };
   }
 
@@ -615,5 +906,6 @@ export function buildDemoIslamicResponse(params: {
       'Add GEMINI_API_KEY in Vercel Environment Variables to unlock full live multilingual AI generation across all 10 tools.',
     ],
     whatsappShareText: `${cleanInput} — Authentic Islamic reminder prepared with SUPER YOUTUBE STUDIO (Islamic Creator Mode).`,
+    shortsPages: [],
   };
 }

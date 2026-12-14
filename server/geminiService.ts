@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GenerateContentParameters, GenerateContentResponse, GoogleGenAI } from '@google/genai';
 
 export const GEMINI_MODEL_NAME = 'gemini-4-hydrogen';
 
@@ -19,6 +19,42 @@ export function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+function isTransientGeminiError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    msg.includes('503') ||
+    msg.includes('unavailable') ||
+    msg.includes('high demand') ||
+    msg.includes('internal') ||
+    msg.includes('500') ||
+    msg.includes('econnreset')
+  );
+}
+
+/**
+ * Calls ai.models.generateContent with a single graceful backoff retry on transient
+ * upstream 503/500 spikes to improve reliability without exceeding serverless timeouts.
+ */
+export async function generateWithRetry(
+  ai: GoogleGenAI,
+  params: GenerateContentParameters
+): Promise<GenerateContentResponse> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0 && isTransientGeminiError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
 }
 
 /**
@@ -69,6 +105,13 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
       status: 429,
       message:
         'Gemini AI rate limit reached (429). Please wait a moment and try again, or check your Gemini API quota.',
+    };
+  }
+  if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
+    return {
+      status: 503,
+      message:
+        'Gemini AI is temporarily experiencing high demand (503). Please retry in a few seconds.',
     };
   }
   if (lower.includes('not_found') || lower.includes('404')) {

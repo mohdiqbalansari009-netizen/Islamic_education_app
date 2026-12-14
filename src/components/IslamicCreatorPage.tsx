@@ -86,6 +86,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
   const [result, setResult] = useState<IslamicToolResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
+  const [selectedShortsPage, setSelectedShortsPage] = useState<number | 'all'>('all');
 
   const activeTool = useMemo(
     () =>
@@ -162,6 +163,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
       lines.push(`AUTHENTICITY NOTE: ${res.unverifiedWarning}`);
     }
     lines.push('');
+    if (res.shortsPages && res.shortsPages.length > 0) {
+      lines.push(`9:16 VERTICAL SHORTS WORKFLOW (${res.shortsPages.length} PAGES):`);
+      res.shortsPages.forEach((p) => {
+        lines.push(`--- Page ${p.pageNumber}: ${p.pageTitle} (${p.duration} · ${p.aspectRatio}) ---`);
+        lines.push(`Narration: ${p.narration}`);
+        lines.push(`On-Screen Caption: ${p.onScreenText}`);
+        lines.push(`9:16 Image Prompt: ${p.imagePrompt}`);
+        lines.push('');
+      });
+    }
     if (res.primaryContent) {
       lines.push(res.primaryContent);
       lines.push('');
@@ -241,6 +252,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
         return;
       }
 
+      setSelectedShortsPage('all');
       setResult(response.data);
     } finally {
       setLoading(false);
@@ -856,6 +868,215 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 </div>
               )}
             </div>
+
+            {/* 3-4 Page 9:16 Vertical Shorts Workflow (Tool 07) */}
+            {result.shortsPages && result.shortsPages.length > 0 && (
+              <div className="rounded-xl border border-[#D4AF37]/40 bg-[#04140E] p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#10B981]/20 pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#F3D88B]">
+                      <PlaySquare className="h-4 w-4 text-[#10B981]" />
+                      <span>
+                        {uiLang === 'hi'
+                          ? `${result.shortsPages.length}-पेज वर्टिकल शॉर्ट्स वर्कफ़्लो (9:16)`
+                          : `${result.shortsPages.length}-Page Vertical Shorts Workflow (9:16)`}
+                      </span>
+                      <span className="rounded-md border border-[#D4AF37]/40 bg-[#071B14] px-2 py-0.5 font-mono-num text-[11px] text-[#D4AF37]">
+                        9:16
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#9CC0B0]">
+                      {uiLang === 'hi'
+                        ? 'हर पेज के लिए अलग 9:16 गैर-चित्रात्मक इमेज प्रॉम्प्ट, वॉयसओवर और कैप्शन तैयार हैं।'
+                        : 'Each page includes its own narration, 9:16 vertical caption, and separate non-figurative image prompt.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        'all_page_prompts',
+                        result.shortsPages!
+                          .map((p) => `Page ${p.pageNumber} (${p.duration} · ${p.aspectRatio}):\n${p.imagePrompt}`)
+                          .join('\n\n')
+                      )
+                    }
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#071B14] px-3 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+                  >
+                    {copiedKey === 'all_page_prompts' ? (
+                      <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {copiedKey === 'all_page_prompts'
+                        ? uiLang === 'hi'
+                          ? 'सभी प्रॉम्प्ट कॉपी हुए'
+                          : 'Copied All Prompts'
+                        : uiLang === 'hi'
+                          ? 'सभी 9:16 इमेज प्रॉम्प्ट कॉपी करें'
+                          : 'Copy All 9:16 Image Prompts'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Page Filter Tabs */}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShortsPage('all')}
+                    className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                      selectedShortsPage === 'all'
+                        ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
+                        : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
+                    }`}
+                  >
+                    {uiLang === 'hi'
+                      ? `सभी ${result.shortsPages.length} पेज`
+                      : `All ${result.shortsPages.length} Pages`}
+                  </button>
+                  {result.shortsPages.map((page) => (
+                    <button
+                      key={page.pageNumber}
+                      type="button"
+                      onClick={() => setSelectedShortsPage(page.pageNumber)}
+                      className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                        selectedShortsPage === page.pageNumber
+                          ? 'border-[#10B981] bg-[#059669]/25 text-[#D1FAE5]'
+                          : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
+                      }`}
+                    >
+                      {uiLang === 'hi' ? `पेज ${page.pageNumber}` : `Page ${page.pageNumber}`}
+                      {page.duration ? ` · ${page.duration}` : ''}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Page Cards Grid */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  {result.shortsPages
+                    .filter(
+                      (page) =>
+                        selectedShortsPage === 'all' ||
+                        selectedShortsPage === page.pageNumber
+                    )
+                    .map((page) => (
+                      <div
+                        key={page.pageNumber}
+                        className="flex flex-col justify-between rounded-xl border border-[#10B981]/25 bg-[#071B14] p-4 space-y-3"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-2 border-b border-[#10B981]/15 pb-2.5">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[#D4AF37]">
+                                <span>PAGE 0{page.pageNumber}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{page.duration}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#34D399]">{page.aspectRatio}</span>
+                              </div>
+                              <h5
+                                dir={isOutputRtl ? 'rtl' : 'ltr'}
+                                className={`mt-1 text-sm font-bold text-[#F8FAF9] ${
+                                  isOutputRtl ? 'font-urdu-output text-base' : ''
+                                }`}
+                              >
+                                {page.pageTitle}
+                              </h5>
+                            </div>
+                          </div>
+
+                          {/* Narration */}
+                          <div>
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[#9CC0B0]">
+                                {uiLang === 'hi' ? 'वॉयसओवर स्क्रिप्ट' : 'Voiceover Narration'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(`sp_nar_${page.pageNumber}`, page.narration)
+                                }
+                                className="text-[11px] font-medium text-[#34D399] hover:text-[#F3D88B] cursor-pointer"
+                              >
+                                {copiedKey === `sp_nar_${page.pageNumber}` ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                            <p
+                              dir={isOutputRtl ? 'rtl' : 'ltr'}
+                              className={`text-xs leading-relaxed text-[#F8FAF9] ${
+                                isOutputRtl ? 'font-urdu-output text-sm leading-loose' : ''
+                              }`}
+                            >
+                              {page.narration}
+                            </p>
+                          </div>
+
+                          {/* On-Screen Caption */}
+                          <div className="rounded-lg border border-[#D4AF37]/20 bg-[#04140E] px-3 py-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#D4AF37]">
+                                {uiLang === 'hi' ? '9:16 स्क्रीन कैप्शन' : '9:16 On-Screen Caption'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopy(`sp_cap_${page.pageNumber}`, page.onScreenText)
+                                }
+                                className="text-[11px] text-[#9CC0B0] hover:text-white cursor-pointer"
+                              >
+                                {copiedKey === `sp_cap_${page.pageNumber}` ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                            <p
+                              dir={isOutputRtl ? 'rtl' : 'ltr'}
+                              className={`mt-1 text-xs font-bold text-[#F3D88B] ${
+                                isOutputRtl ? 'font-urdu-output text-sm' : ''
+                              }`}
+                            >
+                              {page.onScreenText}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Separate 9:16 Image Prompt for this Page */}
+                        <div className="rounded-lg border border-[#10B981]/30 bg-[#04140E] p-3">
+                          <div className="mb-1.5 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#34D399]">
+                              <ImageIcon className="h-3.5 w-3.5" />
+                              <span>
+                                {uiLang === 'hi'
+                                  ? `पेज ${page.pageNumber} — अलग 9:16 इमेज प्रॉम्प्ट`
+                                  : `Page ${page.pageNumber} — Separate 9:16 Image Prompt`}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopy(`sp_img_${page.pageNumber}`, page.imagePrompt)
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-[#10B981]/30 px-2 py-0.5 text-[11px] font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                            >
+                              {copiedKey === `sp_img_${page.pageNumber}` ? (
+                                <Check className="h-3 w-3 text-[#10B981]" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              <span>
+                                {copiedKey === `sp_img_${page.pageNumber}` ? 'Copied' : 'Copy'}
+                              </span>
+                            </button>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#D1FAE5]">
+                            {page.imagePrompt}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {/* Primary Output Block (Script / Documentary / Converted Text) */}
             {result.primaryContent && (

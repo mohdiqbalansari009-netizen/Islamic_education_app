@@ -24,6 +24,16 @@ export interface IslamicReferenceItem {
   notes: string;
 }
 
+export interface IslamicShortsPage {
+  pageNumber: number;
+  pageTitle: string;
+  duration: string;
+  aspectRatio: '9:16';
+  narration: string;
+  onScreenText: string;
+  imagePrompt: string;
+}
+
 export interface IslamicToolResult {
   toolId: IslamicToolId;
   headline: string;
@@ -37,6 +47,7 @@ export interface IslamicToolResult {
   sourceClassification: string;
   unverifiedWarning: string;
   scenePrompts: ScenePromptItem[];
+  shortsPages?: IslamicShortsPage[];
   thumbnailTexts: string[];
   thumbnailConcept: ThumbnailConcept;
   transliterationGuide: string;

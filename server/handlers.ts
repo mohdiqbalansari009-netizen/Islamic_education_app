@@ -2,6 +2,7 @@ import { Type } from '@google/genai';
 import {
   formatGeminiError,
   GEMINI_MODEL_NAME,
+  generateWithRetry,
   getGeminiClient,
   isGeminiConfigured,
   parseModelJson,
@@ -104,7 +105,7 @@ Requirements:
 - 18 searchable YouTube tags/keywords (short & long-tail mix, total combined character length under 480 characters).
 - 3 concise SEO optimization tips specific to this topic.`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry(ai, {
       model: GEMINI_MODEL_NAME,
       contents: prompt,
       config: {
@@ -232,7 +233,7 @@ Topic: "${topic.trim()}"
 ${modeDirectives[selectedMode]}
 ${islamicRule}`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry(ai, {
       model: GEMINI_MODEL_NAME,
       contents: prompt,
       config: {
@@ -400,7 +401,7 @@ Provide:
 5. growthRecommendations: 5 high-impact, step-by-step growth actions.
 6. uploadPlan: 7-day weekly content calendar (Monday through Sunday) balancing Shorts, Long-Form, and Community posts.`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry(ai, {
       model: GEMINI_MODEL_NAME,
       contents: prompt,
       config: {
@@ -551,9 +552,12 @@ export async function handleIslamic(payload: unknown): Promise<HandlerResult> {
           format: normalizedFormat,
           outputLang: normalizedLang,
           conversionDirection: direction,
+          subOption: subOptionStr,
         }),
       };
     }
+
+    const shortsPageCount = subOptionStr.startsWith('3 Pages') ? 3 : 4;
 
     const isShorts = normalizedFormat === 'shorts';
     const langLabel = resolveOutputLangLabel(normalizedLang);
@@ -700,27 +704,36 @@ Generate:
 - practicalTips: 4 Thursday-evening / Friday-morning optimal upload timing and engagement tips.
 - whatsappShareText: Clean, authentic Jummah reminder ready to share on WhatsApp.`,
 
-      islamic_shorts: `TOOL 7: ISLAMIC SHORTS SCRIPT GENERATOR.
-Shorts Topic / Reminder: "${input.trim()}"
-Hook Style: ${subOptionStr || 'Question & Reflection Hook'}
-Video Format: YouTube Shorts (9:16 vertical, strictly 35-55 seconds, ~90-130 spoken words)
+      islamic_shorts: `TOOL 7: ISLAMIC HISTORY SHORTS CREATOR (COMPLETE ${shortsPageCount}-PAGE 9:16 WORKFLOW).
+Shorts Topic / Historical Event: "${input.trim()}"
+Workflow Selection: ${subOptionStr || '4 Pages (Complete 55s Story)'}
+Video Format: YouTube Shorts (strictly 9:16 vertical aspect ratio, ${shortsPageCount === 3 ? '35-45 seconds across 3 pages' : '45-60 seconds across 4 pages'})
 Output Language: ${langLabel}
 Generate:
-- headline: Punchy Islamic Short title.
-- primaryContent: Timed vertical script with [0:00-0:03 HOOK], [0:03-0:18 AUTHENTIC CORE], [0:18-0:42 REAL-LIFE APPLICATION], [0:42-0:55 REFLECTION & CTA] + on-screen caption markers.
-- arabicNote: Short authentic phrase or verification note if citing Quran/Hadith.
-- titles: 5 high-retention Shorts titles (under 60 chars).
-- description: Compact Shorts description + pinned comment question.
-- hashtags: 10 Shorts hashtags (always include #Shorts #IslamicShorts).
+- headline: Punchy, respectful Islamic History Short title in ${langLabel}.
+- primaryContent: Complete combined vertical voiceover script in ${langLabel} clearly marked by Page 1 through Page ${shortsPageCount}.
+- shortsPages: REQUIRED array of EXACTLY ${shortsPageCount} distinct pages (${shortsPageCount === 3 ? 'Page 1: Opening Hook [0:00-0:12], Page 2: Verified Historical Core [0:12-0:28], Page 3: Lesson & Reflection CTA [0:28-0:42]' : 'Page 1: Opening Hook [0:00-0:10], Page 2: Authentic Historical Context [0:10-0:24], Page 3: Turning Point & Verified Lesson [0:24-0:40], Page 4: Reflection, Dua & CTA [0:40-0:55]'}).
+  For EVERY page in shortsPages:
+  * pageNumber: 1, 2, 3${shortsPageCount === 4 ? ', 4' : ''}
+  * pageTitle: Clear heading in ${langLabel}
+  * duration: Exact time range
+  * aspectRatio: "9:16"
+  * narration: Respectful spoken narration strictly in ${langLabel} (~22-32 words per page)
+  * onScreenText: Short high-impact vertical caption text (4-8 words) in ${langLabel}
+  * imagePrompt: A SEPARATE, UNIQUE, vivid 9:16 vertical image generation prompt written specifically for that page (always state "9:16 vertical portrait composition", lighting, Islamic architecture / historic landscapes / antique manuscripts / calligraphy / lanterns; NEVER depict Prophets or Sahaba visually). Every page MUST have a different visual scene.
+- arabicNote: Short authentic phrase or verification note if citing Quran/Hadith (never fabricate Arabic).
+- titles: 5 high-retention Shorts titles in ${langLabel} (under 60 chars).
+- description: Compact Shorts description + pinned comment question in ${langLabel}.
+- hashtags: 10 Shorts hashtags (always include #Shorts #IslamicShorts #IslamicHistory).
 - tags: 12 concise Shorts tags.
-- references: Exact Quran or Hadith references used (distinguishing Sahih al-Bukhari vs. other collections; zero fabricated citations).
-- sourceClassification: Brief verification summary.
-- unverifiedWarning: Explicit warning if any aspect needs Mushaf/Hadith verification before publishing.
-- scenePrompts: 5 rapid-cut vertical 9:16 non-figurative scenes.
-- thumbnailTexts: 4 bold 2-3 word Shorts cover text hooks.
+- references: Exact Quran, Sahih al-Bukhari, Sahih Muslim, or Classical Seerah/History references used (strictly separating Sahih al-Bukhari from other collections; zero fabricated citations).
+- sourceClassification: Brief verification summary distinguishing primary Hadith from classical history.
+- unverifiedWarning: Explicit warning if any historical detail or report needs verification before publishing.
+- scenePrompts: ${shortsPageCount} matching vertical 9:16 camera/audio cues aligned with Pages 1-${shortsPageCount}.
+- thumbnailTexts: 4 bold 2-3 word Shorts cover text hooks in ${langLabel}.
 - thumbnailConcept: Vertical 9:16 emerald/gold cover design.
-- practicalTips: 4 Shorts retention, subtitle typography, and loop-ending tips.
-- whatsappShareText: Short WhatsApp status caption.`,
+- practicalTips: 4 Shorts 9:16 pacing, subtitle safe-zone, and audio tips.
+- whatsappShareText: Short WhatsApp status caption in ${langLabel}.`,
 
       islamic_thumbnail: `TOOL 8: ISLAMIC THUMBNAIL GENERATOR (TEXT, CALLIGRAPHY DIRECTION & CANVAS PRESET).
 Video Topic / Title: "${input.trim()}"
@@ -798,11 +811,18 @@ Generate:
 - whatsappShareText: Top title + hashtags ready to copy.`,
     };
 
+    const shortsSchemaNote =
+      toolId === 'islamic_shorts'
+        ? `IMPORTANT: Populate shortsPages with EXACTLY ${shortsPageCount} distinct pages, each with aspectRatio "9:16" and a unique non-figurative 9:16 imagePrompt.`
+        : 'IMPORTANT: Return shortsPages as an empty array [] for this tool.';
+
     const prompt = `${authenticityCharter}
 
-${toolInstructions[toolId]}`;
+${toolInstructions[toolId]}
 
-    const response = await ai.models.generateContent({
+${shortsSchemaNote}`;
+
+    const response = await generateWithRetry(ai, {
       model: GEMINI_MODEL_NAME,
       contents: prompt,
       config: {
@@ -873,6 +893,30 @@ ${toolInstructions[toolId]}`;
                 ],
               },
             },
+            shortsPages: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  pageNumber: { type: Type.INTEGER },
+                  pageTitle: { type: Type.STRING },
+                  duration: { type: Type.STRING },
+                  aspectRatio: { type: Type.STRING },
+                  narration: { type: Type.STRING },
+                  onScreenText: { type: Type.STRING },
+                  imagePrompt: { type: Type.STRING },
+                },
+                required: [
+                  'pageNumber',
+                  'pageTitle',
+                  'duration',
+                  'aspectRatio',
+                  'narration',
+                  'onScreenText',
+                  'imagePrompt',
+                ],
+              },
+            },
             thumbnailTexts: {
               type: Type.ARRAY,
               items: { type: Type.STRING },
@@ -913,6 +957,7 @@ ${toolInstructions[toolId]}`;
             'sourceClassification',
             'unverifiedWarning',
             'scenePrompts',
+            'shortsPages',
             'thumbnailTexts',
             'thumbnailConcept',
             'transliterationGuide',
@@ -924,12 +969,28 @@ ${toolInstructions[toolId]}`;
     });
 
     const parsed = parseModelJson<Record<string, unknown>>(response.text);
+    const normalizedShortsPages = Array.isArray(parsed.shortsPages)
+      ? parsed.shortsPages.map((page, index) => {
+          const item = (page && typeof page === 'object' ? page : {}) as Record<string, unknown>;
+          return {
+            pageNumber: typeof item.pageNumber === 'number' ? item.pageNumber : index + 1,
+            pageTitle: String(item.pageTitle || `Page ${index + 1}`),
+            duration: String(item.duration || ''),
+            aspectRatio: '9:16' as const,
+            narration: String(item.narration || ''),
+            onScreenText: String(item.onScreenText || ''),
+            imagePrompt: String(item.imagePrompt || ''),
+          };
+        })
+      : [];
+
     return {
       status: 200,
       body: {
         toolId,
         demoMode: false,
         ...parsed,
+        shortsPages: normalizedShortsPages,
       },
     };
   } catch (err) {
