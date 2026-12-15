@@ -10,6 +10,17 @@ import {
 import type { HandlerResult } from './handlers';
 
 const VALID_VISUAL_KEYS = [
+  'makkah_kaaba_video',
+  'madinah_nabawi_video',
+  'green_dome_video',
+  'makkah_sunrise_video',
+  'makkah_kaaba_night',
+  'makkah_haram_sunrise',
+  'madinah_nabawi_courtyard',
+  'madinah_green_dome',
+  'madinah_sunset_dome',
+  'masjid_al_aqsa_gold',
+  'ramadan_jummah_night',
   'mountain_dawn',
   'caravan_dunes',
   'madinah_palms',
@@ -79,6 +90,8 @@ interface DemoBeatTemplate {
   captionText: (topic: string) => string;
   captions: (topic: string) => [string, string];
   attribution?: string;
+  urduCaptionText?: string;
+  urduAttribution?: string;
   visualKey: VisualKey;
   tags?: string[];
 }
@@ -591,7 +604,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'ऐ मेरे बेटे! अल्लाह के साथ किसी को शरीक न ठहराना, और हर हाल में उसी का शुक्र अदा करना।',
         captions: () => ['अल्लाह के साथ किसी को शरीक न करो', 'और हर नेमत पर उसी का शुक्र अदा करो'],
         attribution: 'सूरह लुकमान (31:12–13) · हकीम लुकमान की नसीहत',
-        visualKey: 'lantern_hall',
+        urduCaptionText: 'اے میرے بیٹے! اللہ کے ساتھ کسی کو شریک نہ ٹھہرانا، اور ہر حال میں اسی کا شکر ادا کرنا۔',
+        urduAttribution: 'سورہ لقمان (31:12–13) · حکیم لقمان کی نصیحت',
+        visualKey: 'makkah_kaaba_video',
         tags: ['luqman', 'quran', 'shukr'],
       },
       {
@@ -599,7 +614,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'अपने माता-पिता के साथ नरमी और एहसान से पेश आओ; उनकी दुआ ज़िंदगी की सबसे बड़ी दौलत है।',
         captions: () => ['माँ-बाप से नरमी और एहसान करो', 'उनकी दुआ सबसे बड़ी दौलत है'],
         attribution: 'सूरह लुकमान (31:14) · क़ुरआनी पैग़ाम',
-        visualKey: 'madinah_palms',
+        urduCaptionText: 'اپنے والدین کے ساتھ نرمی اور احسان سے پیش آؤ؛ ان کی دعا زندگی کی سب سے بڑی دولت ہے۔',
+        urduAttribution: 'سورہ لقمان (31:14) · قرآنی پیغام',
+        visualKey: 'madinah_sunset_dome',
         tags: ['luqman', 'parents', 'quran'],
       },
       {
@@ -607,7 +624,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'नमाज़ क़ायम रखो, भलाई का हुक्म दो और जो मुसीबत आए उस पर मज़बूती से सब्र करो।',
         captions: () => ['नमाज़ क़ायम रखो और भलाई फैलाओ', 'हर आज़माइश में मज़बूती से सब्र करो'],
         attribution: 'सूरह लुकमान (31:17) · हकीम लुकमान की नसीहत',
-        visualKey: 'courtyard_sanctuary',
+        urduCaptionText: 'نماز قائم رکھو، نیکی کا حکم دو اور جو مصیبت آئے اس پر استقامت سے صبر کرو۔',
+        urduAttribution: 'سورہ لقمان (31:17) · حکیم لقمان کی نصیحت',
+        visualKey: 'madinah_nabawi_video',
         tags: ['luqman', 'namaz', 'sabr'],
       },
       {
@@ -615,7 +634,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'ज़मीन पर अकड़कर न चलो और लोगों से अपना चेहरा न फेरो; अल्लाह घमंड करने वालों को पसंद नहीं करता।',
         captions: () => ['ज़मीन पर अकड़कर न चलो', 'विनम्रता ही सच्ची महानता है'],
         attribution: 'सूरह लुकमान (31:18) · हकीम लुकमान की नसीहत',
-        visualKey: 'andalusia_arches',
+        urduCaptionText: 'زمین پر اکڑ کر نہ چلو اور لوگوں سے اپنا چہرہ نہ پھیرو؛ اللہ غرور کرنے والوں کو پسند نہیں فرماتا۔',
+        urduAttribution: 'سورہ لقمان (31:18) · حکیم لقمان کی نصیحت',
+        visualKey: 'green_dome_video',
         tags: ['luqman', 'akhlaq'],
       },
       {
@@ -623,7 +644,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'अपनी चाल में संतुलन रखो और अपनी आवाज़ धीमी रखो; नरम लहजा दिलों को जोड़ देता है।',
         captions: () => ['चाल में संतुलन और आवाज़ में नरमी', 'सलीक़ेदार लहजा दिलों को जोड़ता है'],
         attribution: 'सूरह लुकमान (31:19) · हकीम लुकमान की नसीहत',
-        visualKey: 'emerald_arch',
+        urduCaptionText: 'اپنی چال میں اعتدال رکھو اور اپنی آواز پست رکھو؛ نرم لہجہ دلوں کو جوڑ دیتا ہے۔',
+        urduAttribution: 'سورہ لقمان (31:19) · حکیم لقمان کی نصیحت',
+        visualKey: 'makkah_kaaba_night',
         tags: ['luqman', 'akhlaq'],
       },
       {
@@ -631,7 +654,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'हर अमल का दारोमदार दिल की नियत पर है; ख़ालिस नियत छोटे काम को भी अज़ीम बना देती है।',
         captions: () => ['हर अमल का दारोमदार नियत पर है', 'ख़ालिस नियत से अमल क़बूल होता है'],
         attribution: 'सहीह अल-बुखारी · नियत का प्रामाणिक उसूल',
-        visualKey: 'manuscript_desk',
+        urduCaptionText: 'ہر عمل کا دارومدار دل کی نیت پر ہے؛ خالص نیت چھوٹے عمل کو بھی عظیم بنا دیتی ہے۔',
+        urduAttribution: 'صحیح البخاری · نیت کا مستند اصول',
+        visualKey: 'madinah_nabawi_courtyard',
         tags: ['hadith', 'akhlaq'],
       },
       {
@@ -639,7 +664,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'हर मुश्किल के साथ आसानी जुड़ी है; सब्र करने वालों के साथ अल्लाह की मदद हमेशा रहती है।',
         captions: () => ['हर मुश्किल के साथ आसानी है', 'सब्र करने वालों के साथ अल्लाह है'],
         attribution: 'क़ुरआनी तदाब्बुर · सूरह अश-शरह व सूरह अल-बक़रह',
-        visualKey: 'mountain_dawn',
+        urduCaptionText: 'بے شک ہر مشکل کے ساتھ آسانی جڑی ہے؛ صبر کرنے والوں کے ساتھ اللہ کی مدد ہمیشہ رہتی ہے۔',
+        urduAttribution: 'قرآنی تدبر · سورہ الشرح و سورہ البقرہ',
+        visualKey: 'makkah_sunrise_video',
         tags: ['sabr', 'quran'],
       },
       {
@@ -647,7 +674,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'जो थोड़ी नेमत पर भी दिल से शुक्र अदा करता है, अल्लाह उसके लिए बरकत के नए दरवाज़े खोल देता है।',
         captions: () => ['दिल से शुक्र अदा करो', 'शुक्र से नेमतों में बरकत बढ़ती है'],
         attribution: 'क़ुरआनी पैग़ाम · सूरह इब्राहीम (14:7)',
-        visualKey: 'desert_oasis',
+        urduCaptionText: 'جو تھوڑی نعمت پر بھی دل سے شکر ادا کرتا ہے، اللہ اس کے لیے برکت کے نئے دروازے کھول دیتا ہے۔',
+        urduAttribution: 'قرآنی پیغام · سورہ ابراہیم (14:7)',
+        visualKey: 'madinah_green_dome',
         tags: ['shukr', 'quran'],
       },
       {
@@ -655,7 +684,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'दुनिया की भागदौड़ में दिल को सच्चा सुकून सिर्फ़ अल्लाह के ज़िक्र और नमाज़ से मिलता है।',
         captions: () => ['सच्चा सुकून अल्लाह के ज़िक्र में है', 'नमाज़ दिल को गहरा इत्मीनान देती है'],
         attribution: 'क़ुरआनी पैग़ाम · सूरह अर-रअद (13:28)',
-        visualKey: 'turquoise_dome',
+        urduCaptionText: 'دنیا کی بھاگ دوڑ میں دل کو حقیقی سکون صرف اللہ کے ذکر اور نماز سے ملتا ہے۔',
+        urduAttribution: 'قرآنی پیغام · سورہ الرعد (13:28)',
+        visualKey: 'ramadan_jummah_night',
         tags: ['namaz', 'quran'],
       },
       {
@@ -663,7 +694,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'असली ताक़तवर वह नहीं जो दूसरों को पछाड़ दे, बल्कि वह है जो ग़ुस्से के वक़्त ख़ुद पर क़ाबू रखे।',
         captions: () => ['असली ताक़त ग़ुस्से पर क़ाबू है', 'संयम ही सबसे बड़ी बहादुरी है'],
         attribution: 'सहीह अल-बुखारी · अख़लाक़ की तालीम',
-        visualKey: 'golden_citadel',
+        urduCaptionText: 'اصل طاقتور وہ نہیں جو دوسروں کو پچھاڑ دے، بلکہ وہ ہے جو غصے کے وقت خود پر قابو رکھے۔',
+        urduAttribution: 'صحیح البخاری · حسنِ اخلاق کی تعلیم',
+        visualKey: 'masjid_al_aqsa_gold',
         tags: ['hadith', 'akhlaq', 'sabr'],
       },
       {
@@ -671,7 +704,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'जब बोलो तो भलाई और सच्चाई की बात बोलो, वरना सम्मान के साथ ख़ामोश रहो।',
         captions: () => ['भलाई की बात बोलो या ख़ामोश रहो', 'ज़बान की हिफ़ाज़त ईमान की निशानी है'],
         attribution: 'सहीह अल-बुखारी व सहीह मुस्लिम · प्रामाणिक तालीम',
-        visualKey: 'house_of_wisdom',
+        urduCaptionText: 'جب بولو تو بھلائی اور سچائی کی بات بولو، ورنہ وقار کے ساتھ خاموش رہو۔',
+        urduAttribution: 'صحیح البخاری و صحیح مسلم · مستند تعلیم',
+        visualKey: 'makkah_haram_sunrise',
         tags: ['hadith', 'akhlaq'],
       },
       {
@@ -679,7 +714,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'माँ-बाप की ख़िदमत और उनके लिए दुआ करना दुनिया और आख़िरत दोनों की कामयाबी का ज़रिया है।',
         captions: () => ['माँ-बाप की ख़िदमत जन्नत का रास्ता है', 'उनके लिए हर नमाज़ में दुआ करें'],
         attribution: 'सहीह अल-बुखारी व सूरह अल-इसरा · माँ-बाप के हुक़ूक़',
-        visualKey: 'caravan_dunes',
+        urduCaptionText: 'والدین کی خدمت اور ان کے لیے دعا کرنا دنیا اور آخرت دونوں کی کامیابی کا ذریعہ ہے۔',
+        urduAttribution: 'صحیح البخاری و سورہ الاسراء · حقوقِ والدین',
+        visualKey: 'madinah_sunset_dome',
         tags: ['parents', 'hadith'],
       },
       {
@@ -687,7 +724,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'दुनिया एक सफ़र है और आख़िरत असल मंज़िल; आज के नेक अमल कल के लिए रोशनी बनेंगे।',
         captions: () => ['दुनिया एक सफ़र, आख़िरत असल मंज़िल', 'आज की नेकी कल की रोशनी है'],
         attribution: 'इस्लामी हिकमत व नसीहत · ज़िंदगी और आख़िरत',
-        visualKey: 'observatory_dome',
+        urduCaptionText: 'دنیا ایک سفر ہے اور آخرت اصل منزل؛ آج کے نیک اعمال کل کے لیے روشنی بنیں گے۔',
+        urduAttribution: 'اسلامی حکمت و نصیحت · زندگی اور آخرت',
+        visualKey: 'courtyard_sanctuary',
         tags: ['akhirah', 'life'],
       },
       {
@@ -695,7 +734,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'लोगों की ग़लतियों को दरगुज़र करने से इज़्ज़त घटती नहीं, बल्कि अल्लाह के यहाँ और बुलंद होती है।',
         captions: () => ['माफ़ करने से इज़्ज़त और बढ़ती है', 'दरगुज़र करना बड़े दिल की निशानी है'],
         attribution: 'इस्लामी अख़लाक़ व नसीहत',
-        visualKey: 'historic_harbor',
+        urduCaptionText: 'لوگوں کی غلطیوں کو درگزر کرنے سے عزت کم نہیں ہوتی، بلکہ اللہ کے ہاں مزید بلند ہوتی ہے۔',
+        urduAttribution: 'اسلامی اخلاق و نصیحت',
+        visualKey: 'andalusia_arches',
         tags: ['akhlaq', 'hadith'],
       },
       {
@@ -703,7 +744,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'सच्चा इल्म इंसान को घमंडी नहीं, बल्कि और ज़्यादा विनम्र और रहमदिल बनाता है।',
         captions: () => ['सच्चा इल्म इंसान को विनम्र बनाता है', 'हिकमत और रहमदिली ही असली ज्ञान है'],
         attribution: 'इस्लामी हिकमत व नसीहत',
-        visualKey: 'house_of_wisdom',
+        urduCaptionText: 'حقیقی علم انسان کو مغرور نہیں، بلکہ مزید عاجز اور رحم دل بناتا ہے۔',
+        urduAttribution: 'اسلامی حکمت و نصیحت',
+        visualKey: 'lantern_hall',
         tags: ['luqman', 'akhlaq'],
       },
       {
@@ -711,7 +754,9 @@ function getDemoQuoteBank(language: OutputLangCode): DemoBeatTemplate[] {
         captionText: () => 'अपनी पूरी कोशिश करो और नतीजा अल्लाह पर छोड़ दो; वह अपने बंदों के लिए सबसे बेहतर चुनता है।',
         captions: () => ['पूरी मेहनत करो और अल्लाह पर भरोसा रखो', 'दुआ हर बंद दरवाज़ा खोल सकती है'],
         attribution: 'इस्लामी नसीहत · सब्र व तवक्कुल',
-        visualKey: 'lantern_hall',
+        urduCaptionText: 'اپنی پوری کوشش کرو اور نتیجہ اللہ پر چھوڑ دو؛ وہ اپنے بندوں کے لیے سب سے بہتر فیصلہ فرماتا ہے۔',
+        urduAttribution: 'اسلامی نصیحت · صبر و توکل',
+        visualKey: 'makkah_kaaba_night',
         tags: ['sabr', 'akhirah'],
       },
     ];
@@ -1075,25 +1120,48 @@ function buildDemoAnimatedContent(
   topic: string,
   language: OutputLangCode,
   mood: (typeof VALID_MUSIC_MOODS)[number],
-  sceneCount: number
+  sceneCount: number,
+  bilingualHindiUrdu = false,
+  customQuoteDurationSec?: number
 ) {
   const cleanTopic = topic.trim();
-  const sceneDurationSec = contentMode === 'quotes' ? 6 : 5;
+  const effectiveBilingual = contentMode === 'quotes' && bilingualHindiUrdu;
+  const effectiveLang: OutputLangCode = effectiveBilingual ? 'hi' : language;
+  const sceneDurationSec =
+    contentMode === 'quotes'
+      ? Math.max(5, Math.min(7, Math.round(customQuoteDurationSec || 6)))
+      : 5;
   const totalDurationSec = sceneCount * sceneDurationSec;
 
   const demoNotice =
-    language === 'hi'
+    effectiveLang === 'hi'
       ? contentMode === 'quotes'
-        ? `डेमो मोड सक्रिय: सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है। बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} इस्लामी कोट्स व नसीहतें (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार की गई हैं।`
+        ? effectiveBilingual
+          ? `बिल्ट-इन प्रामाणिक मोड: बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} हिंदी + उर्दू (Bilingual) इस्लामी कोट्स व नसीहतें (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार की गई हैं।`
+          : `बिल्ट-इन प्रामाणिक मोड: बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} इस्लामी कोट्स व नसीहतें (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार की गई हैं।`
         : `डेमो मोड सक्रिय: सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है। बिना किसी गढ़ी हुई आयत या हदीस के ${sceneCount} एनिमेटेड सीन (${totalDurationSec} सेकंड · केवल शांत बैकग्राउंड संगीत) तैयार किए गए हैं।`
       : contentMode === 'quotes'
-        ? `Demo Mode active: GEMINI_API_KEY is not configured. Displaying ${sceneCount} authentic Islamic Quotes & Naseehat (${totalDurationSec}s · background music only, zero invented citations).`
+        ? `Built-in Authentic Mode: Displaying ${sceneCount} authentic Islamic Quotes & Naseehat (${totalDurationSec}s · background music only, zero invented citations).`
         : `Demo Mode active: GEMINI_API_KEY is not configured. Displaying a verified ${sceneCount}-scene (${totalDurationSec}s · background music only) animated story without invented Quran verses or Hadith numbers.`;
 
   const bank =
     contentMode === 'quotes'
-      ? prioritizeQuoteBank(getDemoQuoteBank(language), cleanTopic)
-      : getDemoStoryBank(language);
+      ? prioritizeQuoteBank(getDemoQuoteBank(effectiveLang), cleanTopic)
+      : getDemoStoryBank(effectiveLang);
+
+  const sacredPriorityCycle: VisualKey[] = [
+    'makkah_kaaba_video',
+    'madinah_sunset_dome',
+    'madinah_nabawi_video',
+    'green_dome_video',
+    'makkah_kaaba_night',
+    'madinah_green_dome',
+    'madinah_nabawi_courtyard',
+    'masjid_al_aqsa_gold',
+    'ramadan_jummah_night',
+    'makkah_sunrise_video',
+    'makkah_haram_sunrise',
+  ];
 
   let lastVisual: VisualKey | null = null;
 
@@ -1110,7 +1178,12 @@ function buildDemoAnimatedContent(
     }
 
     const tpl = bank[templateIndex];
-    let visualKey = tpl.visualKey;
+    let visualKey: VisualKey =
+      contentMode === 'quotes'
+        ? sacredPriorityCycle[idx % sacredPriorityCycle.length]
+        : idx % 2 === 0
+          ? sacredPriorityCycle[Math.floor(idx / 2) % sacredPriorityCycle.length]
+          : tpl.visualKey;
     if (visualKey === lastVisual) {
       visualKey = VALID_VISUAL_KEYS[(idx + 3) % VALID_VISUAL_KEYS.length];
     }
@@ -1123,6 +1196,8 @@ function buildDemoAnimatedContent(
       captionText: tpl.captionText(cleanTopic),
       captionLines: tpl.captions(cleanTopic),
       attribution: tpl.attribution,
+      urduCaptionText: effectiveBilingual ? tpl.urduCaptionText : undefined,
+      urduAttribution: effectiveBilingual ? tpl.urduAttribution : undefined,
       visualKey,
       cameraMotion: VALID_CAMERA_MOTIONS[idx % VALID_CAMERA_MOTIONS.length],
       transition: VALID_TRANSITIONS[idx % VALID_TRANSITIONS.length],
@@ -1134,7 +1209,9 @@ function buildDemoAnimatedContent(
   const titleByLang: Record<OutputLangCode, string> =
     contentMode === 'quotes'
       ? {
-          hi: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} अनमोल इस्लामी नसीहतें`,
+          hi: effectiveBilingual
+            ? `${cleanTopic.split('—')[0].trim()} — ${sceneCount} हिंदी + اردو इस्लामी नसीहतें`
+            : `${cleanTopic.split('—')[0].trim()} — ${sceneCount} अनमोल इस्लामी नसीहतें`,
           ur: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} سنہری اسلامی نصیحتیں`,
           hinglish: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} Islamic Quotes & Naseehat`,
           en: `${cleanTopic.split('—')[0].trim()} — ${sceneCount} Islamic Quotes & Naseehat`,
@@ -1149,7 +1226,9 @@ function buildDemoAnimatedContent(
   const sourceNoteByLang: Record<OutputLangCode, string> =
     contentMode === 'quotes'
       ? {
-          hi: 'प्रामाणिकता नियम: क़ुरआन की आयत या हदीस का नंबर कभी गढ़ा नहीं जाता। हर कोट प्रामाणिक इस्लामी सिद्धांतों और सूरह/सहीह हदीस के संदर्भों पर आधारित है।',
+          hi: effectiveBilingual
+            ? 'प्रामाणिकता नियम (हिंदी + اردو): क़ुरआन की आयत या हदीस का नंबर कभी गढ़ा नहीं जाता। हर कोट में हिंदी और सटीक उर्दू अनुवाद प्रामाणिक सूरह व सहीह हदीस के संदर्भों पर आधारित हैं।'
+            : 'प्रामाणिकता नियम: क़ुरआन की आयत या हदीस का नंबर कभी गढ़ा नहीं जाता। हर कोट प्रामाणिक इस्लामी सिद्धांतों और सूरह/सहीह हदीस के संदर्भों पर आधारित है।',
           ur: 'مستند اصول: کوئی من گھڑت آیت یا حدیث نمبر شامل نہیں۔ تمام نصیحتیں قرآن، صحیح احادیث اور مستند اسلامی حکمت پر مبنی ہیں۔',
           hinglish:
             'Authenticity Standard: Zero fabricated Quran verses or Hadith numbers. Every quote reflects authentic Quranic guidance, Sahih Hadith principles, or classical Islamic Naseehat.',
@@ -1176,19 +1255,31 @@ function buildDemoAnimatedContent(
     demoNotice,
     contentMode,
     topic: cleanTopic,
-    language,
-    title: titleByLang[language],
+    language: effectiveLang,
+    bilingualHindiUrdu: effectiveBilingual,
+    title: titleByLang[effectiveLang],
     sceneCount,
     sceneDurationSec,
     totalDurationSec,
     musicMood: mood,
-    sourceNote: sourceNoteByLang[language],
-    unverifiedNote: unverifiedNoteByLang[language],
+    sourceNote: sourceNoteByLang[effectiveLang],
+    unverifiedNote: unverifiedNoteByLang[effectiveLang],
     scenes,
   };
 }
 
-const VISUAL_CATALOG_GUIDE = `AVAILABLE 14 NON-FIGURATIVE ISLAMIC visualKey VALUES (vary widely; NEVER repeat the same visualKey on two consecutive slides/scenes):
+const VISUAL_CATALOG_GUIDE = `AVAILABLE 25 PREMIUM NON-FIGURATIVE ISLAMIC visualKey VALUES (prioritize Makkah Kaaba, Madinah Masjid-e-Nabawi, Green Dome Sunset, Masjid al-Aqsa, Ramadan/Jummah visuals & HD videos; NEVER repeat the same visualKey on two consecutive slides/scenes):
+- "makkah_kaaba_video": HD Cinematic Motion Video of Sacred Kaaba & Masjid al-Haram at peaceful night
+- "makkah_sunrise_video": HD Cinematic Motion Video of Makkah Haram golden sunrise
+- "madinah_nabawi_video": HD Cinematic Motion Video of Masjid-e-Nabawi grand courtyard & umbrellas at dusk
+- "green_dome_video": HD Cinematic Motion Video of the iconic Green Dome (Gumbad-e-Khazra) in Madinah
+- "madinah_sunset_dome": 4K Golden Sunset Photograph of Masjid-e-Nabawi minarets and Green Dome (Gumbad-e-Khazra)
+- "makkah_kaaba_night": 4K Photograph of Sacred Kaaba & Masjid al-Haram illuminated at night
+- "makkah_haram_sunrise": 4K Photograph of Makkah Sharif & Masjid al-Haram at golden sunrise
+- "madinah_nabawi_courtyard": 4K Photograph of Masjid-e-Nabawi courtyard canopies in Madinah
+- "madinah_green_dome": 4K Photograph of Green Dome (Gumbad-e-Khazra) & twilight crescent
+- "masjid_al_aqsa_gold": 4K Photograph of Masjid al-Aqsa & golden Dome of the Rock at golden hour
+- "ramadan_jummah_night": 4K Photograph of Ramadan & Jummah night prayer hall with lanterns & crescent
 - "mountain_dawn": Pre-dawn Hijaz desert mountain pass & crescent moon
 - "caravan_dunes": Sunlit Hijaz desert canyon & winding ancient caravan road at sunset
 - "madinah_palms": Serene ancient Madinah date palm oasis & gentle stone spring at dawn
@@ -1209,16 +1300,30 @@ export async function handleShortsStory(payload: unknown): Promise<HandlerResult
     const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
     const contentMode: ContentMode = body.contentMode === 'quotes' ? 'quotes' : 'story';
     const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
-    const language: OutputLangCode =
+    const rawLang: OutputLangCode =
       body.language === 'hi' || body.language === 'ur' || body.language === 'hinglish'
         ? body.language
         : 'en';
+    const bilingualHindiUrdu =
+      contentMode === 'quotes' &&
+      (body.bilingualHindiUrdu === true ||
+        (body.bilingualHindiUrdu !== false && rawLang === 'hi'));
+    const language: OutputLangCode = bilingualHindiUrdu ? 'hi' : rawLang;
     const mood: (typeof VALID_MUSIC_MOODS)[number] =
       body.mood === 'desert_oud' || body.mood === 'epic_percussion'
         ? body.mood
         : 'sanctuary_ambient';
     const sceneCount = normalizeSceneCount(body.sceneCount);
-    const sceneDurationSec = contentMode === 'quotes' ? 6 : 5;
+    const rawQuoteDur =
+      typeof body.sceneDurationSec === 'number'
+        ? Math.round(body.sceneDurationSec)
+        : Number(body.sceneDurationSec);
+    const sceneDurationSec =
+      contentMode === 'quotes'
+        ? Number.isFinite(rawQuoteDur) && rawQuoteDur >= 5 && rawQuoteDur <= 7
+          ? rawQuoteDur
+          : 6
+        : 5;
 
     if (rawTopic.length < 2) {
       return {
@@ -1242,14 +1347,28 @@ export async function handleShortsStory(payload: unknown): Promise<HandlerResult
     if (!ai) {
       return {
         status: 200,
-        body: buildDemoAnimatedContent(contentMode, rawTopic, language, mood, sceneCount),
+        body: buildDemoAnimatedContent(
+          contentMode,
+          rawTopic,
+          language,
+          mood,
+          sceneCount,
+          bilingualHindiUrdu,
+          sceneDurationSec
+        ),
       };
     }
 
     const totalDurationSec = sceneCount * sceneDurationSec;
-    const langLabel = resolveLanguageLabel(language);
-    const strictScriptRule =
-      language === 'hi'
+    const langLabel = bilingualHindiUrdu
+      ? 'Bilingual Hindi (Devanagari हिंदी) + Accurate Urdu (Nastaliq اردو)'
+      : resolveLanguageLabel(language);
+    const strictScriptRule = bilingualHindiUrdu
+      ? `MANDATORY BILINGUAL SCRIPT RULE:
+- Write "title", "captionText", "captionLines", "attribution", "sourceNote", and "unverifiedNote" strictly in polished Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत").
+- For EVERY single slide, write "urduCaptionText" as the EXACT, faithful, grammatically correct, poetic Urdu (اردو Nastaliq/Arabic script) translation of that slide's Hindi "captionText" — preserving 100% of the exact Quranic or Sahih Hadith meaning. NEVER output random, generic, or mismatched Urdu text, and NEVER mix any Devanagari/Hindi letters inside Urdu fields!
+- For EVERY single slide, write "urduAttribution" strictly in 100% pure Urdu script (اردو) matching "attribution" (e.g., "سورہ لقمان (31:17) · حکیم لقمان کی نصیحت" or "صحیح البخاری · مستند اصول") with ZERO Devanagari characters.`
+      : language === 'hi'
         ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत"). NEVER write Urdu/Arabic script or English sentences.'
         : language === 'ur'
           ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Urdu Nastaliq/Arabic script (اردو).'
@@ -1269,9 +1388,9 @@ Exact Number of Quote Slides Required: ${sceneCount}
 
 STRICT ISLAMIC AUTHENTICITY RULES:
 1. NEVER invent Quran verses, Arabic Ayah text, or fake Hadith numbers.
-2. When reflecting on Quranic guidance (e.g., Surah Luqman 31:13–19, Sabr, Shukr, Parents, Namaz) or Sahih Hadith principles (e.g., Sahih al-Bukhari / Sahih Muslim), present accurate, faithful meaning/naseehat in ${langLabel} and cite ONLY real Surah names/verses or honest collection/principle labels inside "attribution" (e.g. "Surah Luqman (31:17)", "Sahih al-Bukhari — Verified Principle", "Luqman al-Hakim Naseehat", "Islamic Wisdom & Naseehat").
+2. When reflecting on Quranic guidance (e.g., Surah Luqman 31:13–19, Sabr, Shukr, Parents, Namaz) or Sahih Hadith principles (e.g., Sahih al-Bukhari / Sahih Muslim), present accurate, faithful meaning/naseehat and cite ONLY real Surah names/verses or honest collection/principle labels inside "attribution" (e.g. "सूरह लुकमान (31:17)" / "Surah Luqman (31:17)", "सहीह अल-बुखारी · प्रामाणिक उसूल", "हकीम लुकमान की नसीहत").
 3. Be deeply respectful of Prophet Muhammad ﷺ, all Prophets (عليه السلام), and Companions (رضي الله عنهم).
-4. NEVER depict Prophets or human faces visually — choose ONLY from the 14 non-figurative Islamic visualKey values below.
+4. NEVER depict Prophets or human faces visually — choose ONLY from the 25 non-figurative Islamic visualKey values below (prefer Kaaba Shareef, Madinah Masjid-e-Nabawi, Green Dome Sunset, and Ramadan/Islamic sanctuary visuals).
 5. Write clean, poetic, high-impact viewer-facing quote text ONLY — NEVER include image prompts, coding words, or voiceover instructions.
 
 ${VISUAL_CATALOG_GUIDE}
@@ -1279,10 +1398,18 @@ ${VISUAL_CATALOG_GUIDE}
 SLIDE STRUCTURE & TIMING RULES (CRITICAL):
 - Return EXACTLY ${sceneCount} distinct, non-repetitive quote slides (sceneNumber 1 through ${sceneCount}).
 - Every slide displays for ${sceneDurationSec} seconds with soft background music only.
-- "title": short golden heading (2–5 words in ${langLabel}).
-- "captionText": ONE memorable, heart-touching Islamic quote or naseehat (12–22 words in ${langLabel}) that reads beautifully on a vertical 9:16 or widescreen 16:9 golden quote card.
+- "title": short golden heading (2–5 words).
+- "captionText": ONE memorable, heart-touching Islamic quote or naseehat (10–20 concise, high-impact words) that reads clearly on a vertical 9:16 or widescreen 16:9 golden quote card.
 - "captionLines": 2–3 short balanced display lines matching captionText.
-- "attribution": honest, authentic short attribution label in ${langLabel} (e.g. Surah name, Sahih al-Bukhari, Hakim Luqman Naseehat, or Islamic Wisdom).
+- "attribution": honest, authentic short reference/attribution label.${
+            bilingualHindiUrdu
+              ? `
+- "urduCaptionText": MANDATORY exact, graceful, grammatically correct Urdu Nastaliq translation (اردو) of "captionText" (10–22 words), preserving the exact meaning of the Hindi quote & Quranic/Hadith teaching.
+- "urduAttribution": MANDATORY Urdu script translation of "attribution" with authentic Surah/Hadith reference.`
+              : `
+- "urduCaptionText": empty string "".
+- "urduAttribution": empty string "".`
+          }
 - NEVER assign the same visualKey to two consecutive slides.`
         : `Create a complete, historically authentic ${totalDurationSec}-second (${sceneCount} scenes × ${sceneDurationSec} seconds each) visual animated Islamic History documentary video (SILENT TEXT-CAPTION VISUAL STORY with soft background music ONLY — NO voiceover!).
 
@@ -1297,7 +1424,7 @@ STRICT ISLAMIC AUTHENTICITY RULES:
 2. Be historically accurate and deeply respectful of Prophet Muhammad ﷺ, all Prophets (عليه السلام), and Companions (رضي الله عنهم).
 3. Clearly distinguish primary sources (Noble Quran, Sahih al-Bukhari, Sahih Muslim) from classical Seerah/History books (Ibn Hisham, Ibn Kathir, Al-Tabari, Ar-Raheeq Al-Makhtum) in sourceNote.
 4. Note any debated or unverified historical details honestly in unverifiedNote.
-5. NEVER depict Prophets or human faces visually — choose ONLY from the 14 non-figurative architectural/historical visualKey values below.
+5. NEVER depict Prophets or human faces visually — choose ONLY from the 25 non-figurative architectural/historical visualKey values below.
 6. Write viewer-facing visual captions ONLY — NEVER include image prompts, voiceover directions, or coding text.
 
 ${VISUAL_CATALOG_GUIDE}
@@ -1308,6 +1435,7 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
 - Each scene's "captionText" MUST be 10–16 crisp, high-impact readable words in ${langLabel} designed to be read smoothly on screen in 5 seconds.
 - Each scene's "captionLines" MUST have EXACTLY 2 short, crisp lines (3–6 words per line) in ${langLabel}.
 - Set "attribution" to a brief historical era/chapter tag or empty string "".
+- Set "urduCaptionText" and "urduAttribution" to empty string "".
 - NEVER assign the same visualKey to two consecutive scenes.
 - Rotate cameraMotion ("zoom_in", "pan_right", "pan_left", "zoom_out_parallax"), transition ("crossfade", "gold_wipe", "zoom_dissolve", "lantern_glow"), ambientEffect ("golden_dust", "crescent_stars", "warm_embers", "light_rays"), and sfxCue ("deep_drum", "page_turn", "whoosh", "chime").`;
 
@@ -1331,6 +1459,8 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
                 items: { type: Type.STRING },
               },
               attribution: { type: Type.STRING },
+              urduCaptionText: { type: Type.STRING },
+              urduAttribution: { type: Type.STRING },
               visualKey: { type: Type.STRING },
               cameraMotion: { type: Type.STRING },
               transition: { type: Type.STRING },
@@ -1343,6 +1473,8 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
               'captionText',
               'captionLines',
               'attribution',
+              'urduCaptionText',
+              'urduAttribution',
               'visualKey',
               'cameraMotion',
               'transition',
@@ -1361,7 +1493,9 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
       config: {
         systemInstruction:
           contentMode === 'quotes'
-            ? 'You are an authentic, respectful Islamic scholar-editor crafting visual Islamic Quotes & Naseehat slides in Hindi, Urdu, English, and Hinglish. Never invent Quran verses or Hadith numbers. Never depict Prophets. Return exact requested quote count with short, deeply impactful visual text.'
+            ? bilingualHindiUrdu
+              ? 'You are an authentic, respectful Islamic scholar-translator crafting bilingual Hindi (Devanagari) + Urdu (Nastaliq) Islamic Quotes & Naseehat slides. Every Urdu translation must faithfully and grammatically match its paired Hindi quote while preserving the exact meaning of Quranic verses and Sahih Hadith. Never invent verses or Hadith numbers. Never depict Prophets.'
+              : 'You are an authentic, respectful Islamic scholar-editor crafting visual Islamic Quotes & Naseehat slides in Hindi, Urdu, English, and Hinglish. Never invent Quran verses or Hadith numbers. Never depict Prophets. Return exact requested quote count with short, deeply impactful visual text.'
             : 'You are an authentic Islamic historian crafting visual documentary story scenes in Hindi, Urdu, English, and Hinglish. Never invent Quran verses, Hadith, or historical events. Never depict Prophets. Return exact requested scene count with concise, impactful on-screen captions.',
         responseMimeType: 'application/json',
         responseSchema,
@@ -1387,7 +1521,8 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
           contents: `Continue this authentic ${contentMode === 'quotes' ? 'Islamic Quotes & Naseehat deck' : 'Islamic History animated story'} on "${rawTopic}" in ${langLabel}.
 Already generated items 1 to ${rawScenes.length}. The last item was: "${lastCaption}".
 Generate EXACTLY ${remaining} unique continuation items numbered ${rawScenes.length + 1} through ${sceneCount}.
-Keep every caption concise, impactful, strictly non-figurative visualKey from the 14 valid keys, zero invented Quran verses/Hadith numbers.
+${bilingualHindiUrdu ? 'MANDATORY: Include both Devanagari Hindi "captionText" AND its exact, faithful Urdu Nastaliq translation in "urduCaptionText" + Urdu reference in "urduAttribution" for every item.' : ''}
+Keep every caption concise, impactful, strictly non-figurative visualKey from the 25 valid keys, zero invented Quran verses/Hadith numbers.
 ${VISUAL_CATALOG_GUIDE}`,
           config: {
             systemInstruction:
@@ -1419,10 +1554,14 @@ ${VISUAL_CATALOG_GUIDE}`,
       rawTopic,
       language,
       mood,
-      sceneCount
+      sceneCount,
+      bilingualHindiUrdu,
+      sceneDurationSec
     );
     const usedVisualsForShort = new Set<VisualKey>();
     let prevVisual: VisualKey | null = null;
+    const isPureUrduScript = (text: string) =>
+      /[\u0600-\u06FF]/.test(text) && !/[\u0900-\u097F]/.test(text);
 
     const normalizedScenes = Array.from({ length: sceneCount }, (_, idx) => {
       const candidate = rawScenes[idx] || null;
@@ -1499,6 +1638,28 @@ ${VISUAL_CATALOG_GUIDE}`,
           ? candidate.attribution.trim()
           : demoScene.attribution || '';
 
+      const rawUrduCaption =
+        bilingualHindiUrdu &&
+        candidate &&
+        typeof candidate.urduCaptionText === 'string' &&
+        candidate.urduCaptionText.trim().length > 4 &&
+        isPureUrduScript(candidate.urduCaptionText)
+          ? candidate.urduCaptionText.trim()
+          : bilingualHindiUrdu
+            ? demoScene.urduCaptionText
+            : undefined;
+
+      const rawUrduAttr =
+        bilingualHindiUrdu &&
+        candidate &&
+        typeof candidate.urduAttribution === 'string' &&
+        candidate.urduAttribution.trim().length > 2 &&
+        isPureUrduScript(candidate.urduAttribution)
+          ? candidate.urduAttribution.trim()
+          : bilingualHindiUrdu
+            ? demoScene.urduAttribution
+            : undefined;
+
       return {
         sceneNumber: idx + 1,
         durationSec: sceneDurationSec,
@@ -1509,6 +1670,8 @@ ${VISUAL_CATALOG_GUIDE}`,
         captionText,
         captionLines,
         attribution: rawAttribution || undefined,
+        urduCaptionText: rawUrduCaption || undefined,
+        urduAttribution: rawUrduAttr || undefined,
         visualKey,
         cameraMotion,
         transition,
@@ -1530,6 +1693,7 @@ ${VISUAL_CATALOG_GUIDE}`,
         contentMode,
         topic: rawTopic,
         language,
+        bilingualHindiUrdu,
         title:
           typeof parsed.title === 'string' && parsed.title.trim()
             ? parsed.title.trim()
@@ -1552,6 +1716,40 @@ ${VISUAL_CATALOG_GUIDE}`,
   } catch (err) {
     logGeminiHandlerError('handleShortsStory', err);
     const formatted = formatGeminiError(err);
+    const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+    if (formatted.status === 429 || formatted.status === 503) {
+      const contentMode: ContentMode = body.contentMode === 'quotes' ? 'quotes' : 'story';
+      const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : 'Islamic Wisdom';
+      const rawLang: OutputLangCode =
+        body.language === 'hi' || body.language === 'ur' || body.language === 'hinglish'
+          ? body.language
+          : 'en';
+      const bilingualHindiUrdu =
+        contentMode === 'quotes' &&
+        (body.bilingualHindiUrdu === true ||
+          (body.bilingualHindiUrdu !== false && rawLang === 'hi'));
+      const mood: (typeof VALID_MUSIC_MOODS)[number] =
+        body.mood === 'desert_oud' || body.mood === 'epic_percussion'
+          ? body.mood
+          : 'sanctuary_ambient';
+      const sceneCount = normalizeSceneCount(body.sceneCount);
+      const rawQuoteDur =
+        typeof body.sceneDurationSec === 'number'
+          ? Math.round(body.sceneDurationSec)
+          : Number(body.sceneDurationSec);
+      return {
+        status: 200,
+        body: buildDemoAnimatedContent(
+          contentMode,
+          rawTopic || 'Islamic Wisdom',
+          bilingualHindiUrdu ? 'hi' : rawLang,
+          mood,
+          sceneCount,
+          bilingualHindiUrdu,
+          Number.isFinite(rawQuoteDur) ? rawQuoteDur : 6
+        ),
+      };
+    }
     return { status: formatted.status, body: { error: formatted.message } };
   }
 }

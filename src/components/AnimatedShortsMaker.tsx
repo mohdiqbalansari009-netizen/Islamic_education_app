@@ -6,6 +6,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Film,
   Loader2,
@@ -33,6 +34,7 @@ import {
   ANIMATED_SCENE_LENGTH_OPTIONS,
   ANIMATED_VISUAL_CATALOG,
   ANIMATED_VISUAL_LIST,
+  SACRED_ROTATION_KEYS,
 } from '../data/animatedShortsCatalog';
 import {
   AnimatedAspectRatio,
@@ -41,9 +43,13 @@ import {
   AnimatedSceneCount,
   AnimatedShortStory,
   AnimatedVisualKey,
+  AutoVideoSeoResponse,
+  GoldenLightPreset,
   OutputLanguage,
   SavedProject,
   UILanguage,
+  UserUploadedMedia,
+  VideoFormat,
 } from '../types';
 import { postApiJson } from '../utils/apiClient';
 import { LiveShortsAudioController } from '../utils/shortsAudioEngine';
@@ -51,8 +57,10 @@ import {
   getSceneDurationSec,
   getStoryDurationSec,
   LoadedVisualMap,
+  preloadSingleCustomMedia,
   preloadStoryVisuals,
   renderAnimatedShortFrame,
+  syncStoryVideoElements,
 } from '../utils/shortsCanvasRenderer';
 import {
   exportAnimatedShortMp4,
@@ -60,6 +68,9 @@ import {
   ExportVideoResult,
   triggerVideoDownload,
 } from '../utils/shortsMp4Exporter';
+import { copyText } from '../utils/studioShare';
+import { AutoVideoSeoPanel } from './AutoVideoSeoPanel';
+import { PremiumBackgroundGallery } from './PremiumBackgroundGallery';
 
 interface AnimatedShortsMakerProps {
   uiLang: UILanguage;
@@ -110,6 +121,8 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     initialTopic?.trim() || ANIMATED_HISTORY_PRESETS[0].topic
   );
   const [language, setLanguage] = useState<OutputLanguage>('hi');
+  const [bilingualHindiUrdu, setBilingualHindiUrdu] = useState<boolean>(true);
+  const [quoteDurationSec, setQuoteDurationSec] = useState<5 | 6 | 7>(6);
   const [musicMood, setMusicMood] = useState<AnimatedMusicMood>('sanctuary_ambient');
   const [sceneCount, setSceneCount] = useState<AnimatedSceneCount>(12);
   const [aspectRatio, setAspectRatio] = useState<AnimatedAspectRatio>('9:16');
@@ -136,6 +149,20 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   const [exportError, setExportError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
 
+  // Premium Background Gallery, Golden Light & Custom User Uploads
+  const [goldenLightPreset, setGoldenLightPreset] = useState<GoldenLightPreset>('golden_glow');
+  const [userUploads, setUserUploads] = useState<UserUploadedMedia[]>([]);
+  const [preferredCatalogBg, setPreferredCatalogBg] = useState<AnimatedVisualKey | null>(null);
+  const [preferredCustomBg, setPreferredCustomBg] = useState<UserUploadedMedia | null>(null);
+
+  // Automatic YouTube SEO Generator State (Shorts 9:16 + Long 16:9)
+  const [videoSeo, setVideoSeo] = useState<AutoVideoSeoResponse | null>(null);
+  const [seoLoading, setSeoLoading] = useState<boolean>(false);
+  const [seoError, setSeoError] = useState<string | null>(null);
+  const [seoFormat, setSeoFormat] = useState<VideoFormat>('shorts');
+  const [seoLang, setSeoLang] = useState<OutputLanguage>('hi');
+  const [quickCopyKey, setQuickCopyKey] = useState<string | null>(null);
+
   // Refs for smooth 60fps Canvas playback & clean teardown
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fullscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -146,6 +173,15 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   const lastFrameTsRef = useRef<number>(0);
   const generationRunIdRef = useRef<number>(0);
   const exportAbortRef = useRef<AbortController | null>(null);
+  const uploadsRef = useRef<UserUploadedMedia[]>([]);
+
+  useEffect(() => {
+    uploadsRef.current = userUploads;
+  }, [userUploads]);
+
+  useEffect(() => {
+    setSeoFormat(aspectRatio === '16:9' ? 'long' : 'shorts');
+  }, [aspectRatio]);
 
   useEffect(() => {
     if (initialTopic && initialTopic.trim()) {
@@ -160,6 +196,11 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
       exportAbortRef.current?.abort();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       audioControllerRef.current?.stop();
+      uploadsRef.current.forEach((item) => {
+        if (item.src.startsWith('blob:')) {
+          URL.revokeObjectURL(item.src);
+        }
+      });
     };
   }, []);
 
@@ -184,7 +225,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     contentMode === 'quotes' ? ANIMATED_QUOTE_PRESETS : ANIMATED_HISTORY_PRESETS;
   const activeLengthOptions =
     contentMode === 'quotes' ? ANIMATED_QUOTE_LENGTH_OPTIONS : ANIMATED_SCENE_LENGTH_OPTIONS;
-  const formUnitDurationSec = contentMode === 'quotes' ? 6 : 5;
+  const formUnitDurationSec = contentMode === 'quotes' ? quoteDurationSec : 5;
 
   const activeSceneDurationSec = getSceneDurationSec(story);
   const totalScenes = story?.scenes.length || sceneCount;
@@ -205,6 +246,10 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     setMusicMood(nextPresets[0].mood);
     setSceneCount(nextMode === 'quotes' ? 8 : 12);
     setAspectRatio('9:16');
+    if (nextMode === 'quotes') {
+      setLanguage('hi');
+      setBilingualHindiUrdu(true);
+    }
   };
 
   const paintFrameAt = useCallback(
@@ -231,6 +276,11 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
   useEffect(() => {
     if (story) {
       paintFrameAt(playTimeRef.current);
+      if (typeof document !== 'undefined' && 'fonts' in document) {
+        document.fonts.ready.then(() => {
+          paintFrameAt(playTimeRef.current);
+        });
+      }
     }
   }, [story, imageMap, aspectRatio, isFullscreen, paintFrameAt]);
 
@@ -240,8 +290,9 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
       rafRef.current = null;
     }
     audioControllerRef.current?.stop();
+    syncStoryVideoElements(story, imageMap, playTimeRef.current, false);
     setIsPlaying(false);
-  }, []);
+  }, [story, imageMap]);
 
   const startPlaybackFrom = useCallback(
     (
@@ -276,6 +327,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
         musicEnabled,
         musicVolume,
       });
+      syncStoryVideoElements(activeStory, activeImages, safeStart, true);
 
       lastFrameTsRef.current = performance.now();
 
@@ -288,6 +340,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
           const finalT = stopLimitSec >= durationSec ? durationSec : stopLimitSec;
           playTimeRef.current = finalT;
           setCurrentTime(finalT);
+          syncStoryVideoElements(activeStory, activeImages, finalT, false);
           const targets = [previewCanvasRef.current, fullscreenCanvasRef.current];
           for (const canvas of targets) {
             if (!canvas) continue;
@@ -303,6 +356,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
             );
           }
           audioControllerRef.current?.stop();
+          syncStoryVideoElements(activeStory, activeImages, finalT, false);
           setIsPlaying(false);
           rafRef.current = null;
           return;
@@ -310,6 +364,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
         playTimeRef.current = nextTime;
         setCurrentTime(nextTime);
+        syncStoryVideoElements(activeStory, activeImages, nextTime, true);
         const targets = [previewCanvasRef.current, fullscreenCanvasRef.current];
         for (const canvas of targets) {
           if (!canvas) continue;
@@ -357,6 +412,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     } else {
       playTimeRef.current = targetSec;
       setCurrentTime(targetSec);
+      syncStoryVideoElements(story, imageMap, targetSec, false);
       paintFrameAt(targetSec);
     }
   };
@@ -368,6 +424,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     } else {
       playTimeRef.current = clamped;
       setCurrentTime(clamped);
+      syncStoryVideoElements(story, imageMap, clamped, false);
       paintFrameAt(clamped);
     }
   };
@@ -387,6 +444,56 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
       });
     }
   };
+
+  // Automatic YouTube SEO Fetcher (Generates BOTH Hindi & Urdu SEO for Shorts 9:16 & Long 16:9)
+  const fetchAutoVideoSeo = useCallback(
+    async (targetStory: AnimatedShortStory, targetLang?: OutputLanguage) => {
+      const langToUse = targetLang || targetStory.language;
+      setSeoLoading(true);
+      setSeoError(null);
+      try {
+        const sceneCaptions = targetStory.scenes
+          .slice(0, 6)
+          .map((s) => s.captionText)
+          .filter((c): c is string => Boolean(c && c.trim()));
+        const visualThemes = Array.from(
+          new Set(
+            targetStory.scenes
+              .map((s) => ANIMATED_VISUAL_CATALOG[s.visualKey]?.label.en)
+              .filter((v): v is string => Boolean(v))
+          )
+        );
+        const res = await postApiJson<AutoVideoSeoResponse>(
+          '/api/video-seo',
+          {
+            topic: targetStory.topic,
+            title: targetStory.title,
+            contentMode: targetStory.contentMode,
+            language: langToUse,
+            sceneTitles: targetStory.scenes.map((s) => s.title),
+            sceneCaptions,
+            visualThemes,
+            durationSec: getStoryDurationSec(targetStory),
+          },
+          uiLang
+        );
+        if (!res.ok) {
+          setSeoError(res.error);
+          setSeoLoading(false);
+          return;
+        }
+        setVideoSeo(res.data);
+        setSeoLang(langToUse);
+      } catch (err) {
+        setSeoError(
+          err instanceof Error ? err.message : 'Could not generate YouTube SEO right now.'
+        );
+      } finally {
+        setSeoLoading(false);
+      }
+    },
+    [uiLang]
+  );
 
   // Main Generation Action: Creates Story (5s/scene) OR Quotes & Naseehat (6s/quote) — Music Only!
   const handleCreateAnimatedVideo = async (e?: React.FormEvent) => {
@@ -415,6 +522,8 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     setExportProgress(null);
     setSavedNotice(false);
     setEditingSceneIdx(null);
+    setVideoSeo(null);
+    setSeoError(null);
     setGeneratingStage('content');
 
     try {
@@ -423,7 +532,9 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
         {
           contentMode,
           topic: cleanTopic,
-          language,
+          language: contentMode === 'quotes' && bilingualHindiUrdu ? 'hi' : language,
+          bilingualHindiUrdu: contentMode === 'quotes' ? bilingualHindiUrdu : false,
+          sceneDurationSec: contentMode === 'quotes' ? quoteDurationSec : 5,
           mood: musicMood,
           sceneCount,
         },
@@ -438,12 +549,38 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
         return;
       }
 
-      const generated = res.data;
+      let generated: AnimatedShortStory = {
+        ...res.data,
+        goldenLightPreset,
+      };
+
+      // If user pre-selected a preferred background from the Premium Gallery before generating
+      if (preferredCustomBg) {
+        generated = {
+          ...generated,
+          scenes: generated.scenes.map((sc) => ({
+            ...sc,
+            customMediaId: preferredCustomBg.id,
+          })),
+        };
+      } else if (preferredCatalogBg) {
+        generated = {
+          ...generated,
+          scenes: generated.scenes.map((sc, idx) =>
+            idx === 0 ? { ...sc, visualKey: preferredCatalogBg } : sc
+          ),
+        };
+      }
+
       setStory(generated);
+      setSeoLang(generated.language);
       setGeneratingStage('visuals');
 
+      // Kick off Automatic YouTube SEO Generation in parallel with media preloading
+      void fetchAutoVideoSeo(generated, generated.language);
+
       const visualKeys = generated.scenes.map((s) => s.visualKey);
-      const loadedVisuals = await preloadStoryVisuals(visualKeys);
+      const loadedVisuals = await preloadStoryVisuals(visualKeys, userUploads);
       if (generationRunIdRef.current !== runId) return;
 
       const mergedImages = { ...imageMap, ...loadedVisuals };
@@ -469,15 +606,205 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
 
   const handleSwapSceneVisual = async (sceneIdx: number, visualKey: AnimatedVisualKey) => {
     if (!story) return;
+    let nextMap = imageMap;
     if (!imageMap[visualKey]) {
       const loaded = await preloadStoryVisuals([visualKey]);
-      setImageMap((prev) => ({ ...prev, ...loaded }));
+      nextMap = { ...imageMap, ...loaded };
+      setImageMap(nextMap);
     }
     const updatedScenes = story.scenes.map((sc, idx) =>
-      idx === sceneIdx ? { ...sc, visualKey } : sc
+      idx === sceneIdx ? { ...sc, visualKey, customMediaId: undefined } : sc
     );
-    setStory({ ...story, scenes: updatedScenes });
+    const updatedStory = { ...story, scenes: updatedScenes };
+    setStory(updatedStory);
     setExportedResult(null);
+    if (isPlaying) {
+      syncStoryVideoElements(updatedStory, nextMap, playTimeRef.current, true);
+    }
+  };
+
+  const handleApplyCatalogToCurrent = async (key: AnimatedVisualKey) => {
+    setPreferredCatalogBg(key);
+    setPreferredCustomBg(null);
+    if (!story) return;
+    await handleSwapSceneVisual(currentSceneIndex, key);
+  };
+
+  const handleApplyCatalogToAll = async (key: AnimatedVisualKey) => {
+    setPreferredCatalogBg(key);
+    setPreferredCustomBg(null);
+    if (!story) return;
+    let nextMap = imageMap;
+    if (!imageMap[key]) {
+      const loaded = await preloadStoryVisuals([key]);
+      nextMap = { ...imageMap, ...loaded };
+      setImageMap(nextMap);
+    }
+    const updatedStory: AnimatedShortStory = {
+      ...story,
+      scenes: story.scenes.map((sc) => ({
+        ...sc,
+        visualKey: key,
+        customMediaId: undefined,
+      })),
+    };
+    setStory(updatedStory);
+    setExportedResult(null);
+    if (isPlaying) {
+      syncStoryVideoElements(updatedStory, nextMap, playTimeRef.current, true);
+    }
+  };
+
+  const handleApplyCustomToCurrent = async (media: UserUploadedMedia) => {
+    setPreferredCustomBg(media);
+    setPreferredCatalogBg(null);
+    let nextMap = imageMap;
+    if (!imageMap[media.id]) {
+      const loadedItem = await preloadSingleCustomMedia(media);
+      if (loadedItem) {
+        nextMap = { ...imageMap, [media.id]: loadedItem };
+        setImageMap(nextMap);
+      }
+    }
+    if (!story) return;
+    const updatedStory: AnimatedShortStory = {
+      ...story,
+      scenes: story.scenes.map((sc, idx) =>
+        idx === currentSceneIndex ? { ...sc, customMediaId: media.id } : sc
+      ),
+    };
+    setStory(updatedStory);
+    setExportedResult(null);
+    if (isPlaying) {
+      syncStoryVideoElements(updatedStory, nextMap, playTimeRef.current, true);
+    }
+  };
+
+  const handleApplyCustomToAll = async (media: UserUploadedMedia) => {
+    setPreferredCustomBg(media);
+    setPreferredCatalogBg(null);
+    let nextMap = imageMap;
+    if (!imageMap[media.id]) {
+      const loadedItem = await preloadSingleCustomMedia(media);
+      if (loadedItem) {
+        nextMap = { ...imageMap, [media.id]: loadedItem };
+        setImageMap(nextMap);
+      }
+    }
+    if (!story) return;
+    const updatedStory: AnimatedShortStory = {
+      ...story,
+      scenes: story.scenes.map((sc) => ({ ...sc, customMediaId: media.id })),
+    };
+    setStory(updatedStory);
+    setExportedResult(null);
+    if (isPlaying) {
+      syncStoryVideoElements(updatedStory, nextMap, playTimeRef.current, true);
+    }
+  };
+
+  const handleUploadGalleryFiles = async (files: FileList) => {
+    const created: UserUploadedMedia[] = [];
+    for (const file of Array.from(files)) {
+      const isVid = file.type.startsWith('video/');
+      const isImg = file.type.startsWith('image/');
+      if (!isVid && !isImg) continue;
+      const objectUrl = URL.createObjectURL(file);
+      created.push({
+        id: `custom_${isVid ? 'vid' : 'img'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name,
+        mediaType: isVid ? 'video' : 'image',
+        src: objectUrl,
+        createdAt: Date.now(),
+      });
+    }
+    if (created.length === 0) return;
+
+    setUserUploads((prev) => [...created, ...prev]);
+
+    const loadedEntries = await Promise.all(
+      created.map(async (item) => [item.id, await preloadSingleCustomMedia(item)] as const)
+    );
+    const additions: LoadedVisualMap = {};
+    for (const [id, mediaEl] of loadedEntries) {
+      if (mediaEl) additions[id] = mediaEl;
+    }
+    const mergedMap = { ...imageMap, ...additions };
+    setImageMap(mergedMap);
+
+    // Apply the first uploaded media immediately to current slide (or pre-select if no story yet)
+    const primary = created[0];
+    setPreferredCustomBg(primary);
+    setPreferredCatalogBg(null);
+    if (story) {
+      const updatedStory: AnimatedShortStory = {
+        ...story,
+        scenes: story.scenes.map((sc, idx) =>
+          idx === currentSceneIndex ? { ...sc, customMediaId: primary.id } : sc
+        ),
+      };
+      setStory(updatedStory);
+      setExportedResult(null);
+      if (isPlaying) {
+        syncStoryVideoElements(updatedStory, mergedMap, playTimeRef.current, true);
+      }
+    }
+  };
+
+  const handleRemoveUpload = (id: string) => {
+    const target = userUploads.find((u) => u.id === id);
+    if (target && target.src.startsWith('blob:')) {
+      URL.revokeObjectURL(target.src);
+    }
+    setUserUploads((prev) => prev.filter((u) => u.id !== id));
+    if (preferredCustomBg?.id === id) setPreferredCustomBg(null);
+    if (story) {
+      setStory({
+        ...story,
+        scenes: story.scenes.map((sc) =>
+          sc.customMediaId === id ? { ...sc, customMediaId: undefined } : sc
+        ),
+      });
+    }
+  };
+
+  const handleAutoSacredRotation = async () => {
+    if (!story) return;
+    const loaded = await preloadStoryVisuals(SACRED_ROTATION_KEYS);
+    const nextMap = { ...imageMap, ...loaded };
+    setImageMap(nextMap);
+    const updatedStory: AnimatedShortStory = {
+      ...story,
+      scenes: story.scenes.map((sc, idx) => ({
+        ...sc,
+        visualKey: SACRED_ROTATION_KEYS[idx % SACRED_ROTATION_KEYS.length],
+        customMediaId: undefined,
+      })),
+    };
+    setStory(updatedStory);
+    setExportedResult(null);
+    if (isPlaying) {
+      syncStoryVideoElements(updatedStory, nextMap, playTimeRef.current, true);
+    }
+  };
+
+  const handleChangeGoldenLight = (preset: GoldenLightPreset) => {
+    setGoldenLightPreset(preset);
+    if (story) {
+      setStory({ ...story, goldenLightPreset: preset });
+      setExportedResult(null);
+    }
+  };
+
+  const handleQuickCopyExportMeta = async (key: string, text: string) => {
+    if (!text.trim()) return;
+    const ok = await copyText(text);
+    if (ok) {
+      setQuickCopyKey(key);
+      window.setTimeout(() => {
+        setQuickCopyKey((curr) => (curr === key ? null : curr));
+      }, 1800);
+    }
   };
 
   const handleExportMp4 = async (targetAspect: AnimatedAspectRatio) => {
@@ -501,13 +828,10 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     });
 
     try {
-      const keys = story.scenes.map((s) => s.visualKey);
-      const ensuredMap = { ...imageMap, ...(await preloadStoryVisuals(keys)) };
-      setImageMap(ensuredMap);
-
       const exported = await exportAnimatedShortMp4({
         story,
-        imageMap: ensuredMap,
+        imageMap,
+        customMediaList: userUploads,
         aspectRatio: targetAspect,
         musicEnabled,
         musicVolume,
@@ -544,17 +868,17 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
     const summaryLines = story.scenes
       .map(
         (s, idx) =>
-          `${isQuotes ? 'Quote' : 'Scene'} ${s.sceneNumber} (${formatSlideRange(idx, slideDur)}): ${s.title}\n${s.captionText}${s.attribution ? `\n— ${s.attribution}` : ''}`
+          `${isQuotes ? 'Quote' : 'Scene'} ${s.sceneNumber} (${formatSlideRange(idx, slideDur)}): ${s.title}\n${s.captionText}${s.urduCaptionText ? `\n${s.urduCaptionText}` : ''}${s.attribution ? `\n— ${s.attribution}` : ''}${s.urduAttribution ? ` | ${s.urduAttribution}` : ''}`
       )
       .join('\n\n');
 
     const durSec = getStoryDurationSec(story);
     onSaveProject({
       type: 'islamic',
-      title: `${isQuotes ? 'Islamic Quotes Video' : 'Islamic Story Video'} (${story.scenes.length} · ${formatTimer(durSec, durSec)}): ${story.title}`,
+      title: `${isQuotes ? (story.bilingualHindiUrdu ? 'Bilingual Hindi+Urdu Quotes Video' : 'Islamic Quotes Video') : 'Islamic Story Video'} (${story.scenes.length} · ${formatTimer(durSec, durSec)}): ${story.title}`,
       format: aspectRatio === '16:9' ? 'long' : 'shorts',
       outputLang: story.language,
-      summary: `${story.scenes.length} ${isQuotes ? 'Quotes × 6s' : 'Scenes × 5s'} · Soft Music Only · 9:16 & 16:9 MP4`,
+      summary: `${story.scenes.length} ${isQuotes ? `Quotes × ${slideDur}s${story.bilingualHindiUrdu ? ' · हिंदी + اردو' : ''}` : 'Scenes × 5s'} · Soft Music Only · 9:16 & 16:9 MP4`,
       fullText: `${story.title}\n\n${summaryLines}\n\nSource Note: ${story.sourceNote}`,
     });
     setSavedNotice(true);
@@ -639,12 +963,14 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
               >
                 {uiLang === 'hi' ? 'B. इस्लामी कोट्स व नसीहतें' : 'B. Islamic Quotes & Naseehat'}
               </span>
-              <span className="font-mono-num text-[11px] text-[#34D399]">6s / Quote</span>
+              <span className="font-mono-num text-[11px] text-[#34D399]">
+                हिंदी + اردو · 5–7s
+              </span>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[#9CC0B0]">
               {uiLang === 'hi'
-                ? 'हकीम लुकमान की नसीहतें, क़ुरआन व सहीह हदीस का पैग़ाम, सब्र, शुक्र, नमाज़, अख़लाक़, माँ-बाप — सुनहरे-सफ़ेद स्टाइल में।'
-                : 'Luqman al-Hakim Naseehat, Quranic reflections, Sahih Hadith wisdom, Sabr, Shukr, Namaz, Akhlaq & Parents in gold-and-white.'}
+                ? 'ऊपर सुनहरी हिंदी और नीचे ख़ूबसूरत नस्तालीक़ उर्दू अनुवाद एक साथ — काबा शरीफ़ व मस्जिद-ए-नबवी HD बैकग्राउंड और शांत संगीत के साथ।'
+                : 'Bilingual golden Hindi (upper) + Nastaliq Urdu (lower) together in every scene over Kaaba & Madinah HD/4K visuals with soft music only.'}
             </p>
           </div>
         </button>
@@ -674,8 +1000,8 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
               {sceneCount}{' '}
               {contentMode === 'quotes'
                 ? uiLang === 'hi'
-                  ? 'कोट्स × 6s'
-                  : 'Quotes × 6s'
+                  ? `कोट्स × ${quoteDurationSec}s`
+                  : `Quotes × ${quoteDurationSec}s`
                 : uiLang === 'hi'
                   ? 'सीन × 5s'
                   : 'Scenes × 5s'}{' '}
@@ -724,27 +1050,56 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
           />
         </div>
 
-        {/* Step 2: Scene / Quote Count Selector */}
+        {/* Step 2: Scene / Quote Count & Timing Selector */}
         <div>
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#F3D88B]">
               {contentMode === 'quotes'
                 ? uiLang === 'hi'
-                  ? '2. कोट्स की संख्या चुनें (प्रत्येक कोट 6 सेकंड)'
-                  : '2. Number of Quotes (6 Seconds Per Quote)'
+                  ? `2. कोट्स की संख्या चुनें (प्रत्येक कोट ${quoteDurationSec} सेकंड)`
+                  : `2. Number of Quotes (${quoteDurationSec} Seconds Per Quote)`
                 : uiLang === 'hi'
                   ? '2. सीन की संख्या चुनें (प्रत्येक सीन 5 सेकंड)'
                   : '2. Story Length & Scene Count (5 Seconds Per Scene)'}
             </span>
-            <span className="text-[11px] text-[#9CC0B0]">
-              {uiLang === 'hi'
-                ? 'शॉर्ट्स (9:16) और लॉन्ग वीडियो (16:9) दोनों के लिए तैयार'
-                : 'Ready for both 9:16 Shorts and 16:9 Long Video'}
-            </span>
+            {contentMode === 'quotes' ? (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-[#9CC0B0]">
+                  {uiLang === 'hi' ? 'प्रति कोट समय:' : 'Time / Quote:'}
+                </span>
+                {([5, 6, 7] as const).map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setQuoteDurationSec(sec)}
+                    className={`min-h-[30px] rounded-md border px-2.5 font-mono-num text-[11px] font-bold transition-colors cursor-pointer ${
+                      quoteDurationSec === sec
+                        ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
+                        : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[11px] text-[#9CC0B0]">
+                {uiLang === 'hi'
+                  ? 'शॉर्ट्स (9:16) और लॉन्ग वीडियो (16:9) दोनों के लिए तैयार'
+                  : 'Ready for both 9:16 Shorts and 16:9 Long Video'}
+              </span>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {activeLengthOptions.map((opt) => {
               const isSelected = sceneCount === opt.count;
+              const dynDurSec = opt.count * formUnitDurationSec;
+              const dynLabel =
+                contentMode === 'quotes'
+                  ? uiLang === 'hi'
+                    ? `${opt.count} कोट्स · ${dynDurSec >= 60 ? `${Math.floor(dynDurSec / 60)}:${String(dynDurSec % 60).padStart(2, '0')}` : `${dynDurSec}s`}`
+                    : `${opt.count} Quotes · ${dynDurSec >= 60 ? `${Math.floor(dynDurSec / 60)}:${String(dynDurSec % 60).padStart(2, '0')}` : `${dynDurSec}s`}`
+                  : opt.durationLabel[uiLang];
               return (
                 <button
                   key={opt.count}
@@ -759,9 +1114,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                       : 'border-[#10B981]/20 bg-[#071B14] text-[#A7C4B8] hover:border-[#D4AF37]/50 hover:text-white'
                   }`}
                 >
-                  <span className="font-mono-num text-xs font-bold">
-                    {opt.durationLabel[uiLang]}
-                  </span>
+                  <span className="font-mono-num text-xs font-bold">{dynLabel}</span>
                   <span className="mt-0.5 text-[10px] opacity-80">
                     {opt.subtitle[uiLang]}
                   </span>
@@ -779,21 +1132,53 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                 ? '3. स्क्रीन टेक्स्ट की भाषा'
                 : '3. On-Screen Text Language'}
             </span>
+            {contentMode === 'quotes' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLanguage('hi');
+                  setBilingualHindiUrdu(true);
+                }}
+                className={`mb-2 flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
+                  bilingualHindiUrdu
+                    ? 'border-[#D4AF37] bg-gradient-to-r from-[#0B2A1F] to-[#123325] text-[#F3D88B]'
+                    : 'border-[#10B981]/25 bg-[#071B14] text-[#A7C4B8] hover:border-[#D4AF37]/60 hover:text-white'
+                }`}
+              >
+                <span className="truncate">
+                  {uiLang === 'hi'
+                    ? 'हिंदी + اردو · दोनों भाषाएँ एक साथ (बायलिंगुअल)'
+                    : 'Hindi + Urdu (हिंदी + اردو) · Bilingual Cinematic'}
+                </span>
+                <span className="shrink-0 font-mono-num text-[10px] text-[#34D399]">
+                  {uiLang === 'hi' ? 'प्रमुख' : 'Featured'}
+                </span>
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2">
-              {OUTPUT_LANGS.map((lang) => (
-                <button
-                  key={lang.id}
-                  type="button"
-                  onClick={() => setLanguage(lang.id)}
-                  className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    language === lang.id
-                      ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
-                      : 'border-[#10B981]/20 bg-[#071B14] text-[#A7C4B8] hover:border-[#D4AF37]/50 hover:text-white'
-                  }`}
-                >
-                  {lang.label}
-                </button>
-              ))}
+              {OUTPUT_LANGS.map((lang) => {
+                const isLangActive =
+                  contentMode === 'quotes'
+                    ? !bilingualHindiUrdu && language === lang.id
+                    : language === lang.id;
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    onClick={() => {
+                      setLanguage(lang.id);
+                      if (contentMode === 'quotes') setBilingualHindiUrdu(false);
+                    }}
+                    className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                      isLangActive
+                        ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
+                        : 'border-[#10B981]/20 bg-[#071B14] text-[#A7C4B8] hover:border-[#D4AF37]/50 hover:text-white'
+                    }`}
+                  >
+                    {lang.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -961,7 +1346,28 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
         </div>
       )}
 
-      {/* LIVE VIDEO PLAYER + MUSIC CONTROLS + MP4 EXPORT + SLIDE STRIP */}
+      {/* Pre-generation Premium Islamic Background Gallery (always reachable) */}
+      {!story && !isGenerating && (
+        <PremiumBackgroundGallery
+          uiLang={uiLang}
+          hasStory={false}
+          activeVisualKey={preferredCatalogBg || undefined}
+          activeCustomMediaId={preferredCustomBg?.id}
+          currentSceneNumber={1}
+          goldenLightPreset={goldenLightPreset}
+          onChangeGoldenLight={handleChangeGoldenLight}
+          userUploads={userUploads}
+          onUploadFiles={handleUploadGalleryFiles}
+          onRemoveUpload={handleRemoveUpload}
+          onApplyCatalogToCurrent={handleApplyCatalogToCurrent}
+          onApplyCatalogToAll={handleApplyCatalogToAll}
+          onApplyCustomToCurrent={handleApplyCustomToCurrent}
+          onApplyCustomToAll={handleApplyCustomToAll}
+          onAutoSacredRotation={handleAutoSacredRotation}
+        />
+      )}
+
+      {/* LIVE VIDEO PLAYER + MUSIC CONTROLS + MP4 EXPORT + GALLERY + AUTO SEO + SLIDE STRIP */}
       {story && !isGenerating && (
         <div ref={playerSectionRef} className="space-y-6">
           {/* Transparent Demo Mode Notice (Only when server is in Demo Mode) */}
@@ -1394,8 +1800,128 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                   </button>
                 </div>
               )}
+              {/* Quick Copy Title, Description & Hashtags right alongside Video Export */}
+              {videoSeo && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#10B981]/20 pt-3.5">
+                  <span className="text-xs font-semibold text-[#F3D88B]">
+                    {uiLang === 'hi'
+                      ? `वीडियो के साथ तुरंत कॉपी करें (${seoFormat === 'long' ? '16:9 लॉन्ग' : '9:16 शॉर्ट्स'}):`
+                      : `Quick Copy with Video (${seoFormat === 'long' ? '16:9 Long' : '9:16 Shorts'}):`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const activeSeoBundle =
+                        seoFormat === 'long' ? videoSeo.long : videoSeo.shorts;
+                      const primaryTitle = activeSeoBundle.titles[0]?.title || story.title;
+                      const hashtagsLine = activeSeoBundle.hashtags.join(' ');
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickCopyExportMeta('exp_title', primaryTitle)}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#071B14] px-3 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
+                          >
+                            {quickCopyKey === 'exp_title' ? (
+                              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            <span>
+                              {quickCopyKey === 'exp_title'
+                                ? uiLang === 'hi'
+                                  ? 'टाइटल कॉपी'
+                                  : 'Title Copied'
+                                : uiLang === 'hi'
+                                  ? 'टाइटल कॉपी करें'
+                                  : 'Copy Title'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleQuickCopyExportMeta('exp_desc', activeSeoBundle.description)
+                            }
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#071B14] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
+                          >
+                            {quickCopyKey === 'exp_desc' ? (
+                              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            <span>
+                              {quickCopyKey === 'exp_desc'
+                                ? uiLang === 'hi'
+                                  ? 'डिस्क्रिप्शन कॉपी'
+                                  : 'Desc Copied'
+                                : uiLang === 'hi'
+                                  ? 'डिस्क्रिप्शन कॉपी'
+                                  : 'Copy Description'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleQuickCopyExportMeta('exp_hash', hashtagsLine)}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#071B14] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
+                          >
+                            {quickCopyKey === 'exp_hash' ? (
+                              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                            <span>
+                              {quickCopyKey === 'exp_hash'
+                                ? uiLang === 'hi'
+                                  ? 'हैशटैग कॉपी'
+                                  : 'Hashtags Copied'
+                                : uiLang === 'hi'
+                                  ? 'हैशटैग कॉपी'
+                                  : 'Copy Hashtags'}
+                            </span>
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
+
+          {/* Premium Islamic Background Gallery (Makkah, Madinah, Green Dome, Al-Aqsa, Ramadan, HD Videos & User Uploads) */}
+          <PremiumBackgroundGallery
+            uiLang={uiLang}
+            hasStory={true}
+            activeVisualKey={activeScene?.visualKey}
+            activeCustomMediaId={activeScene?.customMediaId}
+            currentSceneNumber={currentSceneIndex + 1}
+            goldenLightPreset={goldenLightPreset}
+            onChangeGoldenLight={handleChangeGoldenLight}
+            userUploads={userUploads}
+            onUploadFiles={handleUploadGalleryFiles}
+            onRemoveUpload={handleRemoveUpload}
+            onApplyCatalogToCurrent={handleApplyCatalogToCurrent}
+            onApplyCatalogToAll={handleApplyCatalogToAll}
+            onApplyCustomToCurrent={handleApplyCustomToCurrent}
+            onApplyCustomToAll={handleApplyCustomToAll}
+            onAutoSacredRotation={handleAutoSacredRotation}
+          />
+
+          {/* Automatic YouTube SEO Generator (5 Titles, Description, 25+ Hashtags, Tags, Thumbnail Text, Keywords) */}
+          <AutoVideoSeoPanel
+            uiLang={uiLang}
+            seoData={videoSeo}
+            loading={seoLoading}
+            error={seoError}
+            seoFormat={seoFormat}
+            onChangeSeoFormat={setSeoFormat}
+            seoLang={seoLang}
+            onChangeSeoLang={setSeoLang}
+            onRegenerateSeo={(nextLang) => {
+              if (story) void fetchAutoVideoSeo(story, nextLang || seoLang);
+            }}
+          />
 
           {/* Interactive Slides / Scenes Navigator (100% Viewer-Facing — Zero Prompts or Coding Text) */}
           <div className="space-y-3">
@@ -1418,7 +1944,10 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
               {story.scenes.map((scene, idx) => {
                 const asset =
                   ANIMATED_VISUAL_CATALOG[scene.visualKey] ||
-                  ANIMATED_VISUAL_CATALOG.mountain_dawn;
+                  ANIMATED_VISUAL_CATALOG.makkah_kaaba_night;
+                const customMedia = scene.customMediaId
+                  ? userUploads.find((u) => u.id === scene.customMediaId)
+                  : undefined;
                 const isCurrent = idx === currentSceneIndex;
                 const isEditing = editingSceneIdx === idx;
 
@@ -1437,12 +1966,26 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                         onClick={() => handleJumpToScene(idx)}
                         className="group relative mb-2.5 block w-full overflow-hidden rounded-lg border border-white/10 aspect-[16/10] cursor-pointer"
                       >
-                        <img
-                          src={asset.src}
-                          alt={asset.label[uiLang]}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
+                        {customMedia?.mediaType === 'video' ? (
+                          <video
+                            src={customMedia.src}
+                            muted
+                            loop
+                            playsInline
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <img
+                            src={
+                              customMedia
+                                ? customMedia.src
+                                : asset.posterSrc || asset.src
+                            }
+                            alt={customMedia ? customMedia.name : asset.label[uiLang]}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
                         <div className="absolute top-2 inset-x-2 flex items-center justify-between text-[11px] font-mono-num font-bold text-[#F3D88B]">
                           <span>
@@ -1452,7 +1995,7 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                           <span>{formatSlideRange(idx, activeSceneDurationSec)}</span>
                         </div>
                         <div className="absolute bottom-2 inset-x-2 text-start text-[11px] font-semibold text-white truncate">
-                          {asset.label[uiLang]}
+                          {customMedia ? customMedia.name : asset.label[uiLang]}
                         </div>
                       </button>
 
@@ -1471,12 +2014,22 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                         </h5>
                         <p
                           dir={isStoryRtl ? 'rtl' : 'ltr'}
-                          className={`mt-1 text-xs leading-relaxed text-[#E2F3EC] ${
-                            isStoryRtl ? 'font-urdu-output text-sm' : ''
-                          }`}
+                          className={`mt-1 text-xs leading-relaxed ${
+                            story.bilingualHindiUrdu && scene.urduCaptionText
+                              ? 'font-medium text-[#F9E4A6]'
+                              : 'text-[#E2F3EC]'
+                          } ${isStoryRtl ? 'font-urdu-output text-sm' : ''}`}
                         >
                           {scene.captionText}
                         </p>
+                        {story.bilingualHindiUrdu && scene.urduCaptionText && (
+                          <p
+                            dir="rtl"
+                            className="mt-2 border-t border-[#D4AF37]/20 pt-2 font-urdu-output text-sm leading-[2] text-white"
+                          >
+                            {scene.urduCaptionText}
+                          </p>
+                        )}
                         {scene.attribution && (
                           <p
                             dir={isStoryRtl ? 'rtl' : 'ltr'}
@@ -1485,6 +2038,14 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                             }`}
                           >
                             — {scene.attribution}
+                          </p>
+                        )}
+                        {story.bilingualHindiUrdu && scene.urduAttribution && (
+                          <p
+                            dir="rtl"
+                            className="mt-0.5 font-urdu-output text-[11px] text-[#9CC0B0]"
+                          >
+                            {scene.urduAttribution}
                           </p>
                         )}
                       </button>
@@ -1503,8 +2064,8 @@ export const AnimatedShortsMaker: React.FC<AnimatedShortsMakerProps> = ({
                               ? 'विज़ुअल सूची बंद करें'
                               : 'Close Visuals'
                             : uiLang === 'hi'
-                              ? 'बैकग्राउंड बदलें (14 HD)'
-                              : 'Change Background (14 HD)'}
+                              ? 'बैकग्राउंड बदलें (25 HD/4K)'
+                              : 'Change Background (25 HD/4K)'}
                         </span>
                       </button>
 

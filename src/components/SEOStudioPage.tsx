@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Film,
+  Flame,
   Hash,
   Loader2,
   PlaySquare,
@@ -13,6 +14,8 @@ import {
   Share2,
   Sparkles,
   Tag,
+  TrendingUp,
+  Zap,
 } from 'lucide-react';
 import {
   MY_ISLAMIC_CHANNEL_HASHTAGS,
@@ -20,6 +23,7 @@ import {
 } from '../data/islamicCreatorData';
 import { STUDIO_COPY } from '../data/studioCopy';
 import {
+  BilingualLanguageSeoPack,
   OutputLanguage,
   SavedProject,
   SEOResult,
@@ -39,14 +43,468 @@ interface SEOStudioPageProps {
   onNavigate: (page: StudioPage, prefill?: StudioPrefill) => void;
 }
 
+type BilingualViewFilter = 'both' | 'hi' | 'ur';
+
 const NICHES = [
   'Islamic History',
+  'Quran & Tafseer',
+  'Sahih Hadith & Sunnah',
+  'Islamic Quotes & Naseehat',
+  'Seerat-un-Nabi ﷺ',
   'Education & Facts',
   'Motivation & Mindset',
-  'Tech & AI Tools',
   'Storytelling & Documentary',
-  'Vlogs & Lifestyle',
 ];
+
+function formatLanguagePackForExport(
+  pack: BilingualLanguageSeoPack,
+  format: VideoFormat
+): string {
+  const isUr = pack.language === 'ur';
+  return [
+    isUr
+      ? `=== 2. URDU SEO (${format.toUpperCase()}) — DEEN WITH IQBAL ===`
+      : `=== 1. HINDI SEO (${format.toUpperCase()}) — DEEN WITH IQBAL ===`,
+    '',
+    'PRIMARY TITLE:',
+    pack.primaryTitle,
+    '',
+    '2-SECOND OPENING HOOK:',
+    pack.twoSecondHook,
+    '',
+    '3 ALTERNATIVE TITLES:',
+    ...pack.alternativeTitles.map((t, i) => `${i + 1}. ${t.title}`),
+    '',
+    'SEO DESCRIPTION:',
+    pack.description,
+    '',
+    `HASHTAGS (${pack.hashtags.length}):`,
+    pack.hashtags.join(' '),
+    '',
+    'SEARCH KEYWORDS:',
+    pack.searchKeywords.join(', '),
+    '',
+    'YOUTUBE TAGS:',
+    pack.tags.join(', '),
+  ].join('\n');
+}
+
+interface StudioBilingualCardProps {
+  pack: BilingualLanguageSeoPack;
+  sectionNumber: 1 | 2;
+  format: VideoFormat;
+  topic: string;
+  uiLang: UILanguage;
+  copiedKey: string | null;
+  onCopy: (key: string, text: string) => void;
+}
+
+const StudioBilingualCard: React.FC<StudioBilingualCardProps> = ({
+  pack,
+  sectionNumber,
+  format,
+  topic,
+  uiLang,
+  copiedKey,
+  onCopy,
+}) => {
+  const isUr = pack.language === 'ur';
+  const prefix = isUr ? 'ur' : 'hi';
+  const hashtagsString = pack.hashtags.join(' ');
+  const keywordsString = pack.searchKeywords.join(', ');
+  const tagsString = pack.tags.join(', ');
+  const allTitlesText = [
+    `1. ${pack.primaryTitle}`,
+    ...pack.alternativeTitles.map((t, i) => `${i + 2}. ${t.title}`),
+  ].join('\n');
+
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6 space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-md border border-[#D4AF37]/40 bg-[#1A1710] px-2.5 py-0.5 text-[11px] font-bold text-[#E8CC75]">
+              {sectionNumber}. {isUr ? 'Urdu SEO · اردو' : 'Hindi SEO · हिंदी'}
+            </span>
+            <span className="text-[11px] font-medium text-[#A1A1AA]">
+              Deen with Iqbal
+            </span>
+          </div>
+          <h2
+            dir={isUr ? 'rtl' : 'ltr'}
+            className={`mt-1.5 font-display text-base sm:text-lg font-bold text-white ${
+              isUr ? 'font-urdu-output text-right' : ''
+            }`}
+          >
+            {isUr
+              ? 'اردو یوٹیوب SEO — ٹائٹل، 3 متبادل، ڈسکرپشن، ہیش ٹیگز اور ٹیگز'
+              : 'हिंदी YouTube SEO — टाइटल, 3 विकल्प, डिस्क्रिप्शन, हैशटैग और टैग्स'}
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            onCopy(`${prefix}-full-pack`, formatLanguagePackForExport(pack, format))
+          }
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#1A1710] px-3 text-xs font-semibold text-[#E8CC75] hover:border-[#D4AF37] whitespace-nowrap cursor-pointer"
+        >
+          {copiedKey === `${prefix}-full-pack` ? (
+            <Check className="h-3.5 w-3.5 text-emerald-400" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+          <span>
+            {copiedKey === `${prefix}-full-pack`
+              ? STUDIO_COPY.common.copied[uiLang]
+              : isUr
+                ? uiLang === 'hi'
+                  ? 'पूरा उर्दू SEO कॉपी'
+                  : 'Copy Urdu Pack'
+                : uiLang === 'hi'
+                  ? 'पूरा हिंदी SEO कॉपी'
+                  : 'Copy Hindi Pack'}
+          </span>
+        </button>
+      </div>
+
+      {/* Primary YouTube Title */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#D4AF37]">
+            <Search className="h-3.5 w-3.5 text-[#E11D48]" />
+            <span>
+              {isUr
+                ? uiLang === 'hi'
+                  ? 'आकर्षक मुख्य टाइटल (اردو)'
+                  : 'Primary YouTube Title (Urdu)'
+                : uiLang === 'hi'
+                  ? 'आकर्षक मुख्य टाइटल (हिंदी)'
+                  : 'Primary YouTube Title (Hindi)'}
+            </span>
+            <span className="font-mono-num text-[11px] font-normal text-[#A1A1AA]">
+              {pack.primaryTitle.length} chars
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-primary-title`, pack.primaryTitle)}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
+          >
+            {copiedKey === `${prefix}-primary-title` ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-primary-title`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : STUDIO_COPY.common.copy[uiLang]}
+            </span>
+          </button>
+        </div>
+
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className={`rounded-xl border border-[#D4AF37]/30 bg-[#09090B] px-4 py-3 text-sm sm:text-base font-bold text-white ${
+            isUr ? 'font-urdu-output text-right text-base sm:text-lg leading-relaxed' : ''
+          }`}
+        >
+          {pack.primaryTitle}
+        </div>
+      </div>
+
+      {/* 2-Second Hook */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E8CC75]">
+            <Zap className="h-3.5 w-3.5 text-[#E11D48]" />
+            <span>
+              {isUr
+                ? uiLang === 'hi'
+                  ? 'पहले 2 सेकंड का हुक (اردو)'
+                  : '2-Second Opening Hook (Urdu)'
+                : uiLang === 'hi'
+                  ? 'पहले 2 सेकंड का हुक (हिंदी)'
+                  : '2-Second Opening Hook (Hindi)'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-hook`, pack.twoSecondHook)}
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-2.5 text-xs text-[#D4D4D8] hover:border-[#E11D48] hover:text-white cursor-pointer"
+          >
+            {copiedKey === `${prefix}-hook` ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-hook`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : STUDIO_COPY.common.copy[uiLang]}
+            </span>
+          </button>
+        </div>
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className={`rounded-xl border border-white/10 bg-[#09090B] px-4 py-2.5 text-xs sm:text-sm text-[#E4E4E7] ${
+            isUr ? 'font-urdu-output text-right text-base leading-relaxed' : ''
+          }`}
+        >
+          {pack.twoSecondHook}
+        </div>
+      </div>
+
+      {/* 3 Alternative Titles */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-[#D4D4D8]">
+            {isUr
+              ? uiLang === 'hi'
+                ? '3 वैकल्पिक टाइटल (3 متبادل ٹائٹلز)'
+                : '3 Alternative Titles (Urdu)'
+              : uiLang === 'hi'
+                ? '3 वैकल्पिक टाइटल (हिंदी)'
+                : '3 Alternative Titles (Hindi)'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-all-titles`, allTitlesText)}
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-white/10 px-2.5 text-[11px] text-[#D4D4D8] hover:text-white cursor-pointer"
+          >
+            {copiedKey === `${prefix}-all-titles` ? (
+              <Check className="h-3 w-3 text-emerald-400" />
+            ) : (
+              <Copy className="h-3 w-3" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-all-titles`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : uiLang === 'hi'
+                  ? 'सभी टाइटल कॉपी'
+                  : 'Copy All Titles'}
+            </span>
+          </button>
+        </div>
+
+        <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#09090B]">
+          {pack.alternativeTitles.map((item, idx) => (
+            <div
+              key={idx}
+              className="flex items-start justify-between gap-3 px-3.5 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A1A1AA]">
+                  <span className="text-[#D4AF37]">ALT 0{idx + 1}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{item.angle}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{item.title.length} chars</span>
+                </div>
+                <p
+                  dir={isUr ? 'rtl' : 'ltr'}
+                  className={`mt-1 text-sm font-semibold text-white ${
+                    isUr ? 'font-urdu-output text-right text-base leading-relaxed' : ''
+                  }`}
+                >
+                  {item.title}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onCopy(`${prefix}-alt-${idx}`, item.title)}
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#121216] px-2.5 py-1 text-xs font-medium text-[#D4D4D8] hover:border-[#E11D48] hover:text-white cursor-pointer"
+              >
+                {copiedKey === `${prefix}-alt-${idx}` ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {copiedKey === `${prefix}-alt-${idx}`
+                    ? STUDIO_COPY.common.copied[uiLang]
+                    : STUDIO_COPY.common.copy[uiLang]}
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* SEO Description */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-[#D4D4D8]">
+            {isUr
+              ? uiLang === 'hi'
+                ? 'SEO डिस्क्रिप्शन (اردو)'
+                : 'SEO Description (Urdu)'
+              : uiLang === 'hi'
+                ? 'SEO डिस्क्रिप्शन (हिंदी)'
+                : 'SEO Description (Hindi)'}
+          </h3>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onCopy(`${prefix}-desc`, pack.description)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
+            >
+              {copiedKey === `${prefix}-desc` ? (
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {copiedKey === `${prefix}-desc`
+                  ? STUDIO_COPY.common.copied[uiLang]
+                  : STUDIO_COPY.common.copy[uiLang]}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => shareContent(topic, pack.description)}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>{STUDIO_COPY.common.share[uiLang]}</span>
+            </button>
+          </div>
+        </div>
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className={`whitespace-pre-line rounded-xl border border-white/10 bg-[#09090B] p-4 text-sm leading-relaxed text-[#E4E4E7] ${
+            isUr ? 'font-urdu-output text-right text-base leading-loose' : ''
+          }`}
+        >
+          {pack.description}
+        </div>
+      </div>
+
+      {/* 3–5 Relevant Hashtags */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#D4D4D8]">
+            <Hash className="h-3.5 w-3.5 text-[#E11D48]" />
+            <span>
+              {uiLang === 'hi'
+                ? `प्रासंगिक हैशटैग (${pack.hashtags.length} · 3–5 फ़ोकस्ड)`
+                : `Relevant Hashtags (${pack.hashtags.length} · 3–5 Focused)`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-hashtags`, hashtagsString)}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
+          >
+            {copiedKey === `${prefix}-hashtags` ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-hashtags`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : STUDIO_COPY.common.copy[uiLang]}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#09090B] p-3.5">
+          {pack.hashtags.map((tag, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onCopy(`${prefix}-ht-${i}`, tag)}
+              className="rounded-md border border-white/10 bg-[#121216] px-2.5 py-1 text-xs font-medium text-[#E8CC75] hover:border-[#D4AF37] cursor-pointer"
+            >
+              {tag.startsWith('#') ? tag : `#${tag}`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Search Keywords */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#D4D4D8]">
+            <TrendingUp className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>
+              {uiLang === 'hi'
+                ? `सर्च कीवर्ड्स (${pack.searchKeywords.length})`
+                : `Search Keywords (${pack.searchKeywords.length})`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-keywords`, keywordsString)}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
+          >
+            {copiedKey === `${prefix}-keywords` ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-keywords`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : STUDIO_COPY.common.copy[uiLang]}
+            </span>
+          </button>
+        </div>
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className={`rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs leading-relaxed text-[#E4E4E7] ${
+            isUr ? 'font-urdu-output text-right text-sm leading-loose' : ''
+          }`}
+        >
+          {keywordsString}
+        </div>
+      </div>
+
+      {/* YouTube Tags */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#D4D4D8]">
+            <Tag className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>
+              {uiLang === 'hi' ? 'YouTube टैग्स' : 'YouTube Tags'}
+            </span>
+            <span className="font-mono-num text-[11px] font-normal text-[#A1A1AA]">
+              {tagsString.length}/500
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onCopy(`${prefix}-tags`, tagsString)}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
+          >
+            {copiedKey === `${prefix}-tags` ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedKey === `${prefix}-tags`
+                ? STUDIO_COPY.common.copied[uiLang]
+                : STUDIO_COPY.common.copy[uiLang]}
+            </span>
+          </button>
+        </div>
+        <div
+          dir={isUr ? 'rtl' : 'ltr'}
+          className={`rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs leading-relaxed text-[#D4D4D8] ${
+            isUr ? 'font-urdu-output text-right text-sm leading-loose' : ''
+          }`}
+        >
+          {tagsString}
+        </div>
+      </div>
+    </section>
+  );
+};
 
 export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
   uiLang,
@@ -64,6 +522,7 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
   const [result, setResult] = useState<SEOResult | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [viewFilter, setViewFilter] = useState<BilingualViewFilter>('both');
 
   useEffect(() => {
     if (!prefill) return;
@@ -117,37 +576,57 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
   };
 
   const buildFullExportText = (seo: SEOResult): string => {
-    return [
-      `SUPER YOUTUBE STUDIO — ${format.toUpperCase()} SEO PACK`,
+    const sections: string[] = [
+      `DEEN WITH IQBAL — BILINGUAL ${format.toUpperCase()} SEO PACK`,
       `Topic: ${topic}`,
       '',
-      '=== TITLES ===',
-      ...seo.titles.map((t, i) => `${i + 1}. ${t.title}`),
-      '',
-      '=== DESCRIPTION ===',
-      seo.description,
-      '',
-      '=== HASHTAGS ===',
-      seo.hashtags.join(' '),
-      '',
-      '=== YOUTUBE TAGS ===',
-      seo.tags.join(', '),
-    ].join('\n');
+    ];
+    if (seo.shortsOptimization) {
+      sections.push(`Category: ${seo.shortsOptimization.detectedCategory}`);
+      sections.push(`2s Hook (Hindi): ${seo.shortsOptimization.openingHookHi}`);
+      sections.push(`2s Hook (Urdu): ${seo.shortsOptimization.openingHookUr}`);
+      sections.push('');
+    }
+    if (seo.hindi) {
+      sections.push(formatLanguagePackForExport(seo.hindi, format));
+      sections.push('');
+    }
+    if (seo.urdu) {
+      sections.push(formatLanguagePackForExport(seo.urdu, format));
+      sections.push('');
+    }
+    if (!seo.hindi && !seo.urdu) {
+      sections.push(
+        '=== TITLES ===',
+        ...seo.titles.map((t, i) => `${i + 1}. ${t.title}`),
+        '',
+        '=== DESCRIPTION ===',
+        seo.description,
+        '',
+        '=== HASHTAGS ===',
+        seo.hashtags.join(' '),
+        '',
+        '=== YOUTUBE TAGS ===',
+        seo.tags.join(', ')
+      );
+    }
+    return sections.join('\n');
   };
 
   const handleSave = () => {
     if (!result) return;
     onSaveProject({
       type: 'seo',
-      title: result.titles[0]?.title || topic,
+      title: result.hindi?.primaryTitle || result.titles[0]?.title || topic,
       format,
       outputLang,
-      summary: `${format === 'shorts' ? 'Shorts' : 'Long'} SEO · ${outputLang.toUpperCase()} · ${result.titles.length} titles`,
+      summary: `${format === 'shorts' ? 'Shorts' : 'Long'} SEO · Hindi + Urdu · 4+4 titles`,
       fullText: buildFullExportText(result),
     });
     setSavedFlag(true);
   };
 
+  const hasBilingual = Boolean(result?.hindi && result?.urdu);
   const isUrduOutput = outputLang === 'ur';
   const tagsString = result ? result.tags.join(', ') : '';
   const hashtagsString = result ? result.hashtags.join(' ') : '';
@@ -156,15 +635,17 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
     <div className="space-y-6 pb-8">
       <div>
         <p className="text-xs font-semibold tracking-wider text-[#D4AF37]">
-          {uiLang === 'hi' ? 'पेज 2 · मेटाडेटा और रैंकिंग' : 'PAGE 2 · METADATA & SEARCH DISCOVERY'}
+          {uiLang === 'hi'
+            ? 'पेज 2 · हिंदी + اردو SEO व शॉर्ट्स फ़ीड ऑप्टिमाइज़ेशन'
+            : 'PAGE 2 · BILINGUAL HINDI + URDU SEO & SHORTS OPTIMIZATION'}
         </p>
         <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
           {STUDIO_COPY.navFull.seo[uiLang]}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-[#A1A1AA]">
           {uiLang === 'hi'
-            ? 'शॉर्ट्स और लॉन्ग वीडियो के लिए हाई-CTR टाइटल, SEO डिस्क्रिप्शन, हैशटैग और टैग्स तैयार करें—हिंदी, उर्दू, अंग्रेज़ी और हिंग्लिश में।'
-            : 'Generate high-CTR titles, search-ready descriptions, hashtags, and YouTube tags in Hindi, Urdu, English, and Hinglish.'}
+            ? 'हर वीडियो के लिए हिंदी और उर्दू दोनों में YouTube Title, 3 वैकल्पिक टाइटल, 2-सेकंड हुक, SEO डिस्क्रिप्शन, 3–5 प्रासंगिक हैशटैग और सर्च कीवर्ड्स तैयार करें।'
+            : 'Generate mandatory Hindi + Urdu YouTube SEO for every video: primary title, 3 alternative titles, 2-second Shorts hook, SEO description, 3–5 focused hashtags, and search keywords.'}
         </p>
       </div>
 
@@ -173,7 +654,7 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
         onSubmit={handleGenerate}
         className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6 space-y-5"
       >
-        {/* Separate Shorts vs Long Video Toggle + Output Language */}
+        {/* Separate Shorts vs Long Video Toggle + Primary Language Focus */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="mb-2 block text-xs font-semibold text-[#D4D4D8]">
@@ -208,8 +689,10 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#D4D4D8]">
-              {uiLang === 'hi' ? 'आउटपुट भाषा' : 'SEO Output Language'}
+            <label className="mb-2 flex items-center justify-between text-xs font-semibold text-[#D4D4D8]">
+              <span>
+                {uiLang === 'hi' ? 'प्राथमिक भाषा (दोनों हिंदी + اردو बनेंगे)' : 'Primary Focus (Always Outputs Hindi + Urdu)'}
+              </span>
             </label>
             <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/10 bg-[#09090B] p-1">
               {(
@@ -253,8 +736,8 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
               onChange={(e) => setTopic(e.target.value)}
               placeholder={
                 uiLang === 'hi'
-                  ? 'उदाहरण: ग़ज़वा-ए-बद्र की सच्ची कहानी या YouTube Shorts वायरल कैसे करें'
-                  : 'e.g., Battle of Badr authentic story OR How to grow a faceless channel'
+                  ? 'उदाहरण: ग़ज़वा-ए-बद्र की सच्ची कहानी, क़ुरआन की आयत और सुकून, या सीरत-उन-नबी ﷺ'
+                  : 'e.g., Battle of Badr authentic story, Quran reflection & Sukoon, or Seerat-un-Nabi ﷺ'
               }
               className="w-full min-h-[46px] rounded-xl border border-white/15 bg-[#09090B] px-4 text-sm text-white placeholder-[#71717A] focus:border-[#E11D48] focus:outline-none"
             />
@@ -287,7 +770,8 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
             {[
               'Quran reflection & Sukoon in Hindi',
               'Islamic history Battle of Badr 2 AH',
-              'Allah ke message & Hidayat Islamic shorts',
+              'Seerat-un-Nabi ﷺ Makkah & Madinah',
+              'Sahih Hadith & Islamic Quotes',
             ].map((sample) => (
               <button
                 key={sample}
@@ -314,8 +798,8 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
               {loading
                 ? STUDIO_COPY.common.generating[uiLang]
                 : uiLang === 'hi'
-                  ? 'SEO पैक जनरेट करें'
-                  : 'Generate SEO Pack'}
+                  ? 'हिंदी + उर्दू SEO जनरेट करें'
+                  : 'Generate Hindi + Urdu SEO'}
             </span>
           </button>
         </div>
@@ -432,13 +916,13 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
           <Search className="mx-auto h-8 w-8 text-[#D4AF37]" />
           <h2 className="mt-3 font-display text-base font-bold text-white">
             {uiLang === 'hi'
-              ? 'अपना वीडियो टॉपिक डालें और पूरा SEO पैक पाएँ'
-              : 'Enter Your Topic to Generate a Complete YouTube SEO Pack'}
+              ? 'अपना वीडियो टॉपिक डालें और हिंदी + उर्दू दोनों SEO पाएँ'
+              : 'Enter Your Topic to Generate Bilingual Hindi + Urdu YouTube SEO'}
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#A1A1AA]">
             {uiLang === 'hi'
-              ? 'आपको 6 वायरल-स्टाइल टाइटल, SEO डिस्क्रिप्शन, हैशटैग और 500-अक्षर सीमा के भीतर YouTube टैग्स तुरंत मिलेंगे।'
-              : 'You will get 6 clickworthy titles, a full SEO description, hashtags, and ready-to-paste YouTube tags under the 500-character limit.'}
+              ? 'हर वीडियो के लिए अलग-अलग हिंदी SEO और उर्दू SEO, पहले 2 सेकंड का हुक, 3 वैकल्पिक टाइटल, 3–5 प्रासंगिक हैशटैग और सर्च कीवर्ड्स तुरंत तैयार होंगे।'
+              : 'Every video receives separated Hindi SEO and Urdu SEO packs with a 2-second opening hook, primary + 3 alternative titles, 3–5 focused hashtags, and clean search keywords.'}
           </p>
         </div>
       )}
@@ -453,14 +937,39 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
             </div>
           )}
 
-          {/* Action Toolbar */}
+          {/* Action Toolbar + Bilingual Display Filter */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121216] px-5 py-4">
-            <div className="text-xs text-[#A1A1AA] font-mono-num">
-              <span className="font-semibold text-[#D4AF37]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono-num font-semibold text-[#D4AF37]">
                 {format === 'shorts' ? 'SHORTS SEO' : 'LONG VIDEO SEO'}
               </span>
-              <span aria-hidden="true" className="mx-2">·</span>
-              <span>{outputLang.toUpperCase()}</span>
+              {hasBilingual && (
+                <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] p-1">
+                  {(
+                    [
+                      {
+                        id: 'both',
+                        label: uiLang === 'hi' ? 'दोनों (हिंदी + اردو)' : 'Both (HI + UR)',
+                      },
+                      { id: 'hi', label: '1. हिंदी SEO' },
+                      { id: 'ur', label: '2. اردو SEO' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setViewFilter(opt.id)}
+                      className={`min-h-[30px] rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        viewFilter === opt.id
+                          ? 'bg-[#D4AF37] text-[#09090B]'
+                          : 'text-[#A1A1AA] hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -501,8 +1010,8 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
                   {copiedKey === 'full-seo'
                     ? STUDIO_COPY.common.copied[uiLang]
                     : uiLang === 'hi'
-                      ? 'पूरा पैक कॉपी'
-                      : 'Copy All'}
+                      ? 'पूरा हिंदी + उर्दू कॉपी'
+                      : 'Copy Full Pack'}
                 </span>
               </button>
 
@@ -520,7 +1029,10 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
                 type="button"
                 onClick={() =>
                   onNavigate('content', {
-                    topic: result.titles[0]?.title || topic,
+                    topic:
+                      result.hindi?.primaryTitle ||
+                      result.titles[0]?.title ||
+                      topic,
                     format,
                     contentMode: 'script',
                   })
@@ -533,216 +1045,250 @@ export const SEOStudioPage: React.FC<SEOStudioPageProps> = ({
             </div>
           </div>
 
-          {/* 1. Viral-Style Video Titles */}
-          <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-white">
-                {uiLang === 'hi'
-                  ? 'वायरल-स्टाइल वीडियो टाइटल्स'
-                  : 'Viral-Style High-CTR Titles'}
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopy(
-                    'all-titles',
-                    result.titles.map((t) => t.title).join('\n')
-                  )
-                }
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-white/10 px-3 text-xs text-[#D4D4D8] hover:text-white cursor-pointer"
-              >
-                {copiedKey === 'all-titles' ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                <span>{STUDIO_COPY.common.copy[uiLang]}</span>
-              </button>
-            </div>
-
-            <div className="divide-y divide-white/10">
-              {result.titles.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start justify-between gap-4 py-3.5 first:pt-1 last:pb-1"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 text-[11px] font-mono-num text-[#A1A1AA]">
-                      <span className="text-[#D4AF37]">0{idx + 1}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{item.angle}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{item.title.length} chars</span>
-                    </div>
-                    <p
-                      className={`mt-1 text-sm sm:text-base font-semibold text-white ${
-                        isUrduOutput ? 'font-urdu-output' : ''
-                      }`}
-                    >
-                      {item.title}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(`title-${idx}`, item.title)}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#09090B] px-3 py-1.5 text-xs font-medium text-[#D4D4D8] hover:border-[#E11D48] hover:text-white shrink-0 cursor-pointer"
-                  >
-                    {copiedKey === `title-${idx}` ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>
-                      {copiedKey === `title-${idx}`
-                        ? STUDIO_COPY.common.copied[uiLang]
-                        : STUDIO_COPY.common.copy[uiLang]}
-                    </span>
-                  </button>
+          {/* 3. Shorts Feed Optimization Panel */}
+          {result.shortsOptimization && (
+            <section className="rounded-2xl border border-[#D4AF37]/30 bg-[#121216] p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <Flame className="h-4 w-4 text-[#E11D48]" />
+                  <h2 className="font-display text-sm sm:text-base font-bold text-white">
+                    {uiLang === 'hi'
+                      ? 'शॉर्ट्स फ़ीड और सर्च ऑप्टिमाइज़ेशन (Shorts Feed Optimization)'
+                      : 'Shorts Feed & Search Optimization'}
+                  </h2>
                 </div>
-              ))}
-            </div>
-          </section>
-
-          {/* 2. SEO Description */}
-          <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-white">
-                {uiLang === 'hi' ? 'SEO डिस्क्रिप्शन' : 'SEO Video Description'}
-              </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleCopy('desc', result.description)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
-                >
-                  {copiedKey === 'desc' ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {copiedKey === 'desc'
-                      ? STUDIO_COPY.common.copied[uiLang]
-                      : STUDIO_COPY.common.copy[uiLang]}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => shareContent(topic, result.description)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  <span>{STUDIO_COPY.common.share[uiLang]}</span>
-                </button>
+                <span className="rounded-md border border-[#D4AF37]/35 bg-[#1A1710] px-2.5 py-1 text-[11px] font-semibold text-[#E8CC75]">
+                  {result.shortsOptimization.detectedCategory}
+                </span>
               </div>
-            </div>
 
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-white/10 bg-[#09090B] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#D4AF37]">
+                      {uiLang === 'hi'
+                        ? 'पहले 2 सेकंड का हुक (हिंदी)'
+                        : 'First 2-Second Hook (Hindi)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          'shorts-hook-hi',
+                          result.shortsOptimization!.openingHookHi
+                        )
+                      }
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-white/10 bg-[#121216] px-2.5 text-[11px] text-[#D4D4D8] hover:border-[#E11D48] hover:text-white cursor-pointer"
+                    >
+                      {copiedKey === 'shorts-hook-hi' ? (
+                        <Check className="h-3 w-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>
+                        {copiedKey === 'shorts-hook-hi'
+                          ? STUDIO_COPY.common.copied[uiLang]
+                          : STUDIO_COPY.common.copy[uiLang]}
+                      </span>
+                    </button>
+                  </div>
+                  <p className="text-sm font-semibold text-white">
+                    {result.shortsOptimization.openingHookHi}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-[#09090B] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#D4AF37]">
+                      {uiLang === 'hi'
+                        ? 'पहले 2 सेकंड का हुक (اردو)'
+                        : 'First 2-Second Hook (Urdu)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          'shorts-hook-ur',
+                          result.shortsOptimization!.openingHookUr
+                        )
+                      }
+                      className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-white/10 bg-[#121216] px-2.5 text-[11px] text-[#D4D4D8] hover:border-[#E11D48] hover:text-white cursor-pointer"
+                    >
+                      {copiedKey === 'shorts-hook-ur' ? (
+                        <Check className="h-3 w-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>
+                        {copiedKey === 'shorts-hook-ur'
+                          ? STUDIO_COPY.common.copied[uiLang]
+                          : STUDIO_COPY.common.copy[uiLang]}
+                      </span>
+                    </button>
+                  </div>
+                  <p
+                    dir="rtl"
+                    className="font-urdu-output text-right text-base font-semibold leading-relaxed text-white"
+                  >
+                    {result.shortsOptimization.openingHookUr}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {result.shortsOptimization.matchedTrendingKeywords.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#D4D4D8]">
+                        {uiLang === 'hi'
+                          ? 'विषय से मेल खाते ट्रेंडिंग कीवर्ड्स'
+                          : 'Topic-Matched Trending Keywords'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopy(
+                            'shorts-trending-kw',
+                            result.shortsOptimization!.matchedTrendingKeywords.join(', ')
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#E8CC75] hover:underline cursor-pointer"
+                      >
+                        {copiedKey === 'shorts-trending-kw' ? (
+                          <Check className="h-3 w-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>
+                          {copiedKey === 'shorts-trending-kw'
+                            ? STUDIO_COPY.common.copied[uiLang]
+                            : STUDIO_COPY.common.copy[uiLang]}
+                        </span>
+                      </button>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs leading-relaxed text-[#E4E4E7]">
+                      {result.shortsOptimization.matchedTrendingKeywords.join(' · ')}
+                    </div>
+                  </div>
+                )}
+
+                {result.shortsOptimization.discoverabilityTips.length > 0 && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-semibold text-[#D4AF37]">
+                      {uiLang === 'hi'
+                        ? 'सही दर्शकों तक पहुँचने के सुझाव'
+                        : 'Search & Shorts Feed Discoverability'}
+                    </span>
+                    <ul className="space-y-1.5 rounded-xl border border-white/10 bg-[#09090B] p-3.5 text-xs text-[#D4D4D8]">
+                      {result.shortsOptimization.discoverabilityTips.map((tip, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E11D48]" />
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* 1. Hindi SEO & 2. Urdu SEO — Separate Bilingual Cards */}
+          {hasBilingual && result.hindi && result.urdu ? (
             <div
-              className={`whitespace-pre-line rounded-xl border border-white/10 bg-[#09090B] p-4 text-sm leading-relaxed text-[#E4E4E7] ${
-                isUrduOutput ? 'font-urdu-output' : ''
+              className={`grid grid-cols-1 gap-6 ${
+                viewFilter === 'both' ? 'xl:grid-cols-2' : ''
               }`}
             >
-              {result.description}
+              {(viewFilter === 'both' || viewFilter === 'hi') && (
+                <StudioBilingualCard
+                  pack={result.hindi}
+                  sectionNumber={1}
+                  format={format}
+                  topic={topic}
+                  uiLang={uiLang}
+                  copiedKey={copiedKey}
+                  onCopy={handleCopy}
+                />
+              )}
+              {(viewFilter === 'both' || viewFilter === 'ur') && (
+                <StudioBilingualCard
+                  pack={result.urdu}
+                  sectionNumber={2}
+                  format={format}
+                  topic={topic}
+                  uiLang={uiLang}
+                  copiedKey={copiedKey}
+                  onCopy={handleCopy}
+                />
+              )}
             </div>
-          </section>
-
-          {/* 3. Hashtags & YouTube Tags Side-by-Side */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Hashtags */}
-            <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Hash className="h-4 w-4 text-[#E11D48]" />
+          ) : (
+            /* Legacy Fallback View */
+            <>
+              <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+                <div className="mb-4 flex items-center justify-between gap-2">
                   <h2 className="font-display text-base font-bold text-white">
-                    {uiLang === 'hi' ? 'हैशटैग्स' : 'Hashtags'}
+                    {uiLang === 'hi' ? 'वीडियो टाइटल्स' : 'YouTube Video Titles'}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('hashtags', hashtagsString)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
-                >
-                  {copiedKey === 'hashtags' ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {copiedKey === 'hashtags'
-                      ? STUDIO_COPY.common.copied[uiLang]
-                      : STUDIO_COPY.common.copy[uiLang]}
-                  </span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#09090B] p-4">
-                {result.hashtags.map((tag, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => handleCopy(`ht-${i}`, tag)}
-                    className="rounded-md border border-white/10 bg-[#121216] px-2.5 py-1 text-xs font-medium text-[#E8CC75] hover:border-[#D4AF37] cursor-pointer"
-                  >
-                    {tag.startsWith('#') ? tag : `#${tag}`}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* YouTube Tags */}
-            <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Tag className="h-4 w-4 text-[#D4AF37]" />
-                  <h2 className="font-display text-base font-bold text-white">
-                    {uiLang === 'hi' ? 'YouTube टैग्स व कीवर्ड्स' : 'YouTube Tags & Keywords'}
-                  </h2>
-                  <span className="text-xs font-mono-num text-[#A1A1AA]">
-                    {tagsString.length}/500
-                  </span>
+                <div className="divide-y divide-white/10">
+                  {result.titles.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start justify-between gap-4 py-3.5 first:pt-1 last:pb-1"
+                    >
+                      <p
+                        className={`text-sm sm:text-base font-semibold text-white ${
+                          isUrduOutput ? 'font-urdu-output' : ''
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(`title-${idx}`, item.title)}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/10 bg-[#09090B] px-3 text-xs text-[#D4D4D8] cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{copiedKey === `title-${idx}` ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('tags', tagsString)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs font-medium text-white hover:border-[#E11D48] cursor-pointer"
-                >
-                  {copiedKey === 'tags' ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  <span>
-                    {copiedKey === 'tags'
-                      ? STUDIO_COPY.common.copied[uiLang]
-                      : STUDIO_COPY.common.copy[uiLang]}
-                  </span>
-                </button>
-              </div>
+              </section>
 
-              <div className="rounded-xl border border-white/10 bg-[#09090B] p-4 text-xs leading-relaxed text-[#D4D4D8]">
-                {tagsString}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="font-display text-base font-bold text-white">Hashtags</h2>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('hashtags', hashtagsString)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs text-white cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <div className="text-xs text-[#E8CC75]">{hashtagsString}</div>
+                </section>
+                <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="font-display text-base font-bold text-white">YouTube Tags</h2>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('tags', tagsString)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs text-white cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <div className="text-xs text-[#D4D4D8]">{tagsString}</div>
+                </section>
               </div>
-            </section>
-          </div>
-
-          {/* 4. Specific SEO Tips */}
-          {result.seoTips.length > 0 && (
-            <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
-              <h2 className="font-display text-sm font-bold text-[#D4AF37]">
-                {uiLang === 'hi' ? 'SEO सुधार सुझाव' : 'Ranking & CTR Checklist'}
-              </h2>
-              <ul className="mt-3 space-y-2 text-sm text-[#D4D4D8]">
-                {result.seoTips.map((tip, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E11D48]" />
-                    <span className={isUrduOutput ? 'font-urdu-output flex-1' : ''}>
-                      {tip}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            </>
           )}
         </div>
       )}

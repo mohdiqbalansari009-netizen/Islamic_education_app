@@ -1,10 +1,20 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { AnimatedAspectRatio, AnimatedContentMode, AnimatedShortStory } from '../types';
+import {
+  AnimatedAspectRatio,
+  AnimatedContentMode,
+  AnimatedShortStory,
+  UserUploadedMedia,
+} from '../types';
 import { renderOfflineShortsAudioMix } from './shortsAudioEngine';
 import {
+  getSceneDurationSec,
   getStoryDurationSec,
+  isVideoMedia,
   LoadedVisualMap,
+  prepareExportSafeVisuals,
   renderAnimatedShortFrame,
+  seekVideoToTime,
+  syncStoryVideoElements,
 } from './shortsCanvasRenderer';
 
 export const EXPORT_WIDTH = 1080;
@@ -245,13 +255,23 @@ async function exportWithWebCodecsMp4(params: {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) {
     throw new Error(`Could not initialize ${width}×${height} Canvas context.`);
   }
 
   const totalFrames = totalDurationSec * EXPORT_FPS;
   const frameDurationUs = Math.round(1_000_000 / EXPORT_FPS);
+  const sceneDur = getSceneDurationSec(story);
+
+  // Pause all background videos before deterministic frame-by-frame seeking
+  for (const media of Object.values(imageMap)) {
+    if (isVideoMedia(media) && !media.paused) {
+      media.pause();
+    }
+  }
+
+  let lastSceneIdx = -1;
 
   try {
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
@@ -261,6 +281,34 @@ async function exportWithWebCodecsMp4(params: {
       if (encoderError) throw encoderError;
 
       const timeSec = frameIdx / EXPORT_FPS;
+      const sceneIdx = Math.min(story.scenes.length - 1, Math.floor(timeSec / sceneDur));
+      const sceneChanged = sceneIdx !== lastSceneIdx;
+      const activeScene = story.scenes[sceneIdx];
+      const activeMedia = activeScene
+        ? imageMap[activeScene.customMediaId || activeScene.visualKey] ||
+          imageMap[activeScene.visualKey]
+        : undefined;
+
+      // On scene entry, ensure outgoing transition video has its final frame ready once
+      if (sceneChanged && sceneIdx > 0) {
+        const prevScene = story.scenes[sceneIdx - 1];
+        const prevMedia = prevScene
+          ? imageMap[prevScene.customMediaId || prevScene.visualKey] ||
+            imageMap[prevScene.visualKey]
+          : undefined;
+        if (isVideoMedia(prevMedia) && prevMedia !== activeMedia) {
+          await seekVideoToTime(prevMedia, Math.max(0, sceneIdx * sceneDur - 1 / EXPORT_FPS));
+        }
+      }
+
+      // Seek active video on scene change and every 3rd frame (10fps video updates + 30fps smooth Ken Burns)
+      // This prevents long-GOP H.264 decoder stalls while keeping motion fluid & every frame guaranteed decoded
+      if (isVideoMedia(activeMedia) && (sceneChanged || frameIdx % 3 === 0)) {
+        await seekVideoToTime(activeMedia, timeSec);
+      }
+
+      lastSceneIdx = sceneIdx;
+
       renderAnimatedShortFrame(ctx, width, height, story, imageMap, timeSec);
 
       const frame = new VideoFrame(canvas, {
@@ -416,8 +464,20 @@ async function exportWithMediaRecorderFallback(params: {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('Could not initialize Canvas.');
+
+  // Paint frame 0 before starting MediaRecorder so the stream never begins with a blank frame
+  const firstScene = story.scenes[0];
+  if (firstScene) {
+    const firstMedia =
+      imageMap[firstScene.customMediaId || firstScene.visualKey] ||
+      imageMap[firstScene.visualKey];
+    if (isVideoMedia(firstMedia)) {
+      await seekVideoToTime(firstMedia, 0);
+    }
+  }
+  renderAnimatedShortFrame(ctx, width, height, story, imageMap, 0);
 
   const videoStream = canvas.captureStream(EXPORT_FPS);
   const combinedTracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
@@ -478,10 +538,12 @@ async function exportWithMediaRecorderFallback(params: {
       }
       const elapsedSec = (performance.now() - startedAt) / 1000;
       if (elapsedSec >= totalDurationSec) {
+        syncStoryVideoElements(story, imageMap, totalDurationSec - 0.01, false);
         renderAnimatedShortFrame(ctx!, width, height, story, imageMap, totalDurationSec - 0.01);
         resolve();
         return;
       }
+      syncStoryVideoElements(story, imageMap, elapsedSec, true);
       renderAnimatedShortFrame(ctx!, width, height, story, imageMap, elapsedSec);
       const pct = Math.min(98, Math.round((elapsedSec / totalDurationSec) * 98));
       onProgress({
@@ -527,14 +589,32 @@ async function exportWithMediaRecorderFallback(params: {
   };
 }
 
+async function ensureExportFontsLoaded(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    await Promise.race([
+      Promise.all([
+        document.fonts.ready,
+        document.fonts.load('700 46px "Noto Sans Devanagari"'),
+        document.fonts.load('600 42px "Noto Nastaliq Urdu"'),
+        document.fonts.load('700 28px "Cinzel"'),
+      ]),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+    ]);
+  } catch {
+    // Proceed cleanly even if browser font API rejects
+  }
+}
+
 /**
  * Exports a real, playable 1080×1920 (9:16 Shorts) OR 1920×1080 (16:9 Long Video)
- * MP4 containing all animated visuals, text animations, Islamic patterns, transitions,
- * and soft background music ONLY (ZERO voiceover!).
+ * MP4 containing all animated visuals, bilingual Hindi + Urdu Nastaliq text animations,
+ * Islamic patterns, transitions, and soft background music ONLY (ZERO voiceover!).
  */
 export async function exportAnimatedShortMp4(params: {
   story: AnimatedShortStory;
   imageMap: LoadedVisualMap;
+  customMediaList?: UserUploadedMedia[];
   aspectRatio?: AnimatedAspectRatio;
   musicEnabled: boolean;
   musicVolume: number;
@@ -542,18 +622,66 @@ export async function exportAnimatedShortMp4(params: {
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
   const aspectRatio: AnimatedAspectRatio = params.aspectRatio || '9:16';
-  const { width, height } = getExportDimensions(aspectRatio);
-  const avcCodec = await selectSupportedAvcCodec(width, height);
+  const { width, height, label: dimLabel } = getExportDimensions(aspectRatio);
 
-  if (avcCodec && typeof VideoFrame !== 'undefined') {
-    try {
-      return await exportWithWebCodecsMp4({ ...params, aspectRatio, avcCodec });
-    } catch (err) {
-      if (params.signal?.aborted) throw err;
-      console.warn('WebCodecs MP4 export failed, switching to MediaRecorder fallback:', err);
-    }
+  params.onProgress({
+    stage: 'audio',
+    percent: 2,
+    label: `Loading background images & fonts (${dimLabel})...`,
+  });
+
+  // Wait for ALL fonts, background images, 4K posters & local RAM videos before frame 0
+  const [, prepared] = await Promise.all([
+    ensureExportFontsLoaded(),
+    prepareExportSafeVisuals(
+      params.story,
+      params.customMediaList || [],
+      (loaded, total) => {
+        const pct = Math.min(7, 2 + Math.round((loaded / Math.max(1, total)) * 5));
+        params.onProgress({
+          stage: 'audio',
+          percent: pct,
+          label: `Preparing HD visuals (${loaded}/${total})...`,
+        });
+      }
+    ),
+  ]);
+
+  if (params.signal?.aborted) {
+    prepared.cleanup();
+    throw new Error('Export cancelled.');
   }
-  return exportWithMediaRecorderFallback({ ...params, aspectRatio });
+
+  // Prefer the freshly baked, untainted export-safe bitmaps & RAM-cached videos
+  const exportImageMap: LoadedVisualMap = {
+    ...params.imageMap,
+    ...prepared.mediaMap,
+  };
+
+  try {
+    const avcCodec = await selectSupportedAvcCodec(width, height);
+
+    if (avcCodec && typeof VideoFrame !== 'undefined') {
+      try {
+        return await exportWithWebCodecsMp4({
+          ...params,
+          imageMap: exportImageMap,
+          aspectRatio,
+          avcCodec,
+        });
+      } catch (err) {
+        if (params.signal?.aborted) throw err;
+        console.warn('WebCodecs MP4 export failed, switching to MediaRecorder fallback:', err);
+      }
+    }
+    return await exportWithMediaRecorderFallback({
+      ...params,
+      imageMap: exportImageMap,
+      aspectRatio,
+    });
+  } finally {
+    prepared.cleanup();
+  }
 }
 
 export function triggerVideoDownload(result: ExportVideoResult) {

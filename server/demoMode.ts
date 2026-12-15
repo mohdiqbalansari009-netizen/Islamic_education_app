@@ -10,6 +10,7 @@
  */
 
 import type { RealPublicChannelData } from './youtubeService';
+import { buildBilingualDemoSeoBundle } from './videoSeoHandler';
 
 export const DEMO_MODE_NOTICE =
   'Demo Mode Active: GEMINI_API_KEY is not configured in your server/Vercel environment variables yet. Showing a structured creator template so all tools remain usable. Add GEMINI_API_KEY in Vercel Project Settings → Environment Variables for live custom AI generation.';
@@ -19,179 +20,44 @@ export function buildDemoSeoResponse(params: {
   format: 'shorts' | 'long';
   outputLang: string;
   niche: string;
+  demoNotice?: string;
 }) {
-  const { topic, format, outputLang, niche } = params;
-  const isShorts = format === 'shorts';
+  const { topic, format, outputLang, niche, demoNotice } = params;
   const cleanTopic = topic.trim();
+  const isQuotes = /quote|naseehat|status|dua|sabr|shukr|नसीहत|कोट्स|نصیحت|اقوال/i.test(
+    `${cleanTopic} ${niche}`
+  );
 
-  if (outputLang === 'hi') {
-    return {
-      demoMode: true,
-      demoNotice: DEMO_MODE_NOTICE,
-      titles: [
-        {
-          title: isShorts
-            ? `${cleanTopic} — 60 सेकंड में सच्ची जानकारी`
-            : `${cleanTopic} | पूरा विश्लेषण और महत्वपूर्ण बातें`,
-          angle: 'Search & Curiosity',
-        },
-        {
-          title: `${cleanTopic}: वह ज़रूरी बात जो हर किसी को जाननी चाहिए`,
-          angle: 'Educational Hook',
-        },
-        {
-          title: `${cleanTopic} की पूरी कहानी — आसान हिंदी में`,
-          angle: 'Storytelling',
-        },
-        {
-          title: `${cleanTopic} के 5 मुख्य सबक़ और तथ्य`,
-          angle: 'Listicle / Value',
-        },
-        {
-          title: `क्या आप जानते हैं? ${cleanTopic} का सही संदर्भ`,
-          angle: 'Question Hook',
-        },
-        {
-          title: `${cleanTopic} — प्रामाणिक जानकारी (${niche})`,
-          angle: 'Evergreen Search',
-        },
-      ],
-      description: `${cleanTopic} के बारे में इस वीडियो में आसान और प्रामाणिक जानकारी दी गई है।\n\nअगर आपको यह जानकारी उपयोगी लगे तो वीडियो को लाइक करें, चैनल को सब्सक्राइब करें और कमेंट में अपनी राय लिखें।\n\n${
-        isShorts
-          ? '#Shorts #YouTubeShorts #HindiFacts'
-          : 'टाइमस्टैम्प्स:\n00:00 परिचय\n01:00 मुख्य विषय\n04:00 महत्वपूर्ण निष्कर्ष\n\nचैनल श्रेणी: ' +
-            niche
-      }`,
-      hashtags: isShorts
-        ? ['#Shorts', '#YouTubeShorts', '#HindiVideo', '#Knowledge', '#CreatorStudio', '#TrendingHindi']
-        : ['#YouTubeHindi', '#Education', '#Documentary', '#Knowledge', '#HindiExplanation', '#CreatorStudio'],
-      tags: [
-        cleanTopic,
-        `${cleanTopic} hindi`,
-        `${cleanTopic} explained`,
-        niche,
-        isShorts ? 'youtube shorts hindi' : 'youtube video hindi',
-        'hindi educational video',
-        'authentic information',
-        'super youtube studio',
-      ],
-      seoTips: [
-        'पहले 3 सेकंड में मुख्य सवाल या विषय स्पष्ट करें ताकि दर्शक वीडियो पर रुकें।',
-        'वीडियो के मुख्य कीवर्ड को टाइटल के शुरुआती 50 अक्षरों और डिस्क्रिप्शन की पहली दो लाइनों में रखें।',
-        'थंबनेल पर केवल 2–4 बड़े शब्द लिखें जो टाइटल को दोहराने के बजाय जिज्ञासा बढ़ाएँ।',
-      ],
-    };
-  }
+  const bundle = buildBilingualDemoSeoBundle({
+    topic: cleanTopic,
+    title: cleanTopic,
+    contentMode: isQuotes ? 'quotes' : 'story',
+    format,
+  });
 
-  if (outputLang === 'ur') {
-    return {
-      demoMode: true,
-      demoNotice: DEMO_MODE_NOTICE,
-      titles: [
-        {
-          title: isShorts
-            ? `${cleanTopic} — 60 سیکنڈ میں اہم معلومات`
-            : `${cleanTopic} | مکمل وضاحت اور اہم نکات`,
-          angle: 'Search & Curiosity',
-        },
-        {
-          title: `${cleanTopic}: وہ اہم حقیقت جو ہر ایک کو جاننی چاہیے`,
-          angle: 'Educational Hook',
-        },
-        {
-          title: `${cleanTopic} کا مکمل پس منظر — آسان اردو میں`,
-          angle: 'Storytelling',
-        },
-        {
-          title: `${cleanTopic} کے 5 اہم اسباق`,
-          angle: 'Listicle / Value',
-        },
-        {
-          title: `کیا آپ جانتے ہیں؟ ${cleanTopic} کی اصل حقیقت`,
-          angle: 'Question Hook',
-        },
-        {
-          title: `${cleanTopic} — مستند معلومات (${niche})`,
-          angle: 'Evergreen Search',
-        },
-      ],
-      description: `اس ویڈیو میں ${cleanTopic} کے بارے میں مستند اور آسان اردو میں معلومات پیش کی گئی ہیں۔\n\nویڈیو کو لائک کریں، شیئر کریں اور مزید معلوماتی ویڈیوز کے لیے چینل کو سبسکرائب کریں۔\n\n${
-        isShorts
-          ? '#Shorts #UrduShorts #IslamicKnowledge'
-          : 'ابواب (Timestamps):\n00:00 تعارف\n01:00 اہم نکات\n04:00 خلاصہ اور سبق'
-      }`,
-      hashtags: isShorts
-        ? ['#Shorts', '#UrduShorts', '#UrduVideo', '#Knowledge', '#YouTubeUrdu']
-        : ['#UrduDocumentary', '#UrduVideo', '#Knowledge', '#Education', '#YouTubeUrdu'],
-      tags: [
-        cleanTopic,
-        `${cleanTopic} urdu`,
-        `${cleanTopic} bayan`,
-        niche,
-        isShorts ? 'urdu shorts' : 'urdu documentary',
-        'urdu educational video',
-      ],
-      seoTips: [
-        'پہلے 3 سیکنڈ میں موضوع کی اہمیت واضح کریں تاکہ ناظرین ویڈیو مکمل دیکھیں۔',
-        'تھمب نیل پر صاف نستعلیق خط میں 3 سے 4 الفاظ لکھیں۔',
-        'ڈسکرپشن کی پہلی دو سطروں میں اصل موضوع اور مستند حوالہ ضرور شامل کریں۔',
-      ],
-    };
-  }
+  const activePack = outputLang === 'ur' ? bundle.urdu : bundle.hindi;
 
   return {
     demoMode: true,
-    demoNotice: DEMO_MODE_NOTICE,
+    demoNotice: demoNotice || DEMO_MODE_NOTICE,
     titles: [
       {
-        title: isShorts
-          ? `${cleanTopic} Explained in 60 Seconds`
-          : `${cleanTopic}: Complete Breakdown & Key Lessons`,
-        angle: 'Evergreen Search',
+        title: activePack.primaryTitle,
+        angle: outputLang === 'ur' ? 'اہم ٹائٹل' : 'मुख्य टाइटल',
       },
+      ...activePack.alternativeTitles,
       {
-        title: `What Most People Miss About ${cleanTopic}`,
-        angle: 'Curiosity Gap',
-      },
-      {
-        title: `The Real Story Behind ${cleanTopic}`,
-        angle: 'Documentary Narrative',
-      },
-      {
-        title: `5 Essential Takeaways From ${cleanTopic}`,
-        angle: 'Structured Value',
-      },
-      {
-        title: `${cleanTopic} — Verified Facts & Context`,
-        angle: 'Authority & Trust',
-      },
-      {
-        title: `Why ${cleanTopic} Still Matters Today`,
-        angle: 'Modern Relevance',
+        title: (outputLang === 'ur' ? bundle.hindi : bundle.urdu).primaryTitle,
+        angle: outputLang === 'ur' ? 'मुख्य हिंदी टाइटल' : 'اہم اردو ٹائٹل',
       },
     ],
-    description: `In this ${isShorts ? 'YouTube Short' : 'video'}, we break down ${cleanTopic} with clear context and practical takeaways.\n\nSubscribe for more ${niche} videos and share your thoughts in the comments.\n\n${
-      isShorts
-        ? '#Shorts #YouTubeShorts #CreatorTips'
-        : 'Chapters:\n00:00 Introduction\n01:00 Context & Background\n03:30 Key Takeaways\n05:30 Final Reflection'
-    }`,
-    hashtags: isShorts
-      ? ['#Shorts', '#YouTubeShorts', '#YouTubeTips', '#Educational', '#CreatorStudio', '#MustWatch']
-      : ['#YouTubeSEO', '#Documentary', '#Education', '#Storytelling', '#CreatorStudio', '#DeepDive'],
-    tags: [
-      cleanTopic,
-      `${cleanTopic} explained`,
-      `${cleanTopic} summary`,
-      niche,
-      isShorts ? 'youtube shorts' : 'youtube documentary',
-      'verified facts',
-      'educational video',
-    ],
-    seoTips: [
-      'Put your primary searchable keyword within the first 50 characters of your title.',
-      'Pair the title with a 2–4 word thumbnail hook that complements rather than duplicates the title.',
-      'Deliver the promise of the title within the first 15 seconds to protect average view duration.',
-    ],
+    description: activePack.description,
+    hashtags: activePack.hashtags,
+    tags: activePack.tags,
+    seoTips: bundle.shortsOptimization.discoverabilityTips,
+    hindi: bundle.hindi,
+    urdu: bundle.urdu,
+    shortsOptimization: bundle.shortsOptimization,
   };
 }
 

@@ -69,12 +69,35 @@ export interface SEOTitleItem {
   angle: string;
 }
 
+export interface BilingualLanguageSeoPack {
+  language: 'hi' | 'ur';
+  primaryTitle: string;
+  alternativeTitles: SEOTitleItem[];
+  twoSecondHook: string;
+  description: string;
+  hashtags: string[];
+  searchKeywords: string[];
+  tags: string[];
+}
+
+export interface ShortsOptimizationSummary {
+  openingHookHi: string;
+  openingHookUr: string;
+  detectedCategory: string;
+  audienceFocus: string;
+  matchedTrendingKeywords: string[];
+  discoverabilityTips: string[];
+}
+
 export interface SEOResult {
   titles: SEOTitleItem[];
   description: string;
   hashtags: string[];
   tags: string[];
   seoTips: string[];
+  hindi?: BilingualLanguageSeoPack;
+  urdu?: BilingualLanguageSeoPack;
+  shortsOptimization?: ShortsOptimizationSummary;
   demoMode?: boolean;
   demoNotice?: string;
 }
@@ -175,6 +198,17 @@ export interface StudioPrefill {
 }
 
 export type AnimatedVisualKey =
+  | 'makkah_kaaba_night'
+  | 'makkah_haram_sunrise'
+  | 'makkah_kaaba_video'
+  | 'makkah_sunrise_video'
+  | 'madinah_nabawi_courtyard'
+  | 'madinah_green_dome'
+  | 'madinah_sunset_dome'
+  | 'madinah_nabawi_video'
+  | 'green_dome_video'
+  | 'masjid_al_aqsa_gold'
+  | 'ramadan_jummah_night'
   | 'mountain_dawn'
   | 'desert_oasis'
   | 'manuscript_desk'
@@ -189,6 +223,30 @@ export type AnimatedVisualKey =
   | 'andalusia_arches'
   | 'historic_harbor'
   | 'turquoise_dome';
+
+export type IslamicGalleryCategory =
+  | 'all'
+  | 'makkah'
+  | 'madinah'
+  | 'aqsa'
+  | 'ramadan'
+  | 'videos'
+  | 'architecture'
+  | 'uploads';
+
+export type GoldenLightPreset =
+  | 'golden_glow'
+  | 'lantern_rays'
+  | 'crescent_shimmer'
+  | 'sanctuary_aura';
+
+export interface UserUploadedMedia {
+  id: string;
+  name: string;
+  mediaType: 'image' | 'video';
+  src: string;
+  createdAt: number;
+}
 
 export type AnimatedContentMode = 'story' | 'quotes';
 
@@ -228,7 +286,10 @@ export interface AnimatedShortScene {
   captionText: string;
   captionLines: string[];
   attribution?: string;
+  urduCaptionText?: string;
+  urduAttribution?: string;
   visualKey: AnimatedVisualKey;
+  customMediaId?: string;
   cameraMotion: AnimatedCameraMotion;
   transition: AnimatedTransitionType;
   ambientEffect: AnimatedAmbientEffect;
@@ -239,14 +300,39 @@ export interface AnimatedShortStory {
   contentMode: AnimatedContentMode;
   topic: string;
   language: OutputLanguage;
+  bilingualHindiUrdu?: boolean;
   title: string;
   sceneCount?: number;
   sceneDurationSec: number;
   totalDurationSec: number;
   musicMood: AnimatedMusicMood;
+  goldenLightPreset?: GoldenLightPreset;
   sourceNote: string;
   unverifiedNote: string;
   scenes: AnimatedShortScene[];
+  demoMode?: boolean;
+  demoNotice?: string;
+}
+
+export interface VideoSeoBundle {
+  format: VideoFormat;
+  titles: SEOTitleItem[];
+  description: string;
+  hashtags: string[];
+  tags: string[];
+  thumbnailTexts: string[];
+  trendingKeywords: string[];
+  hindi?: BilingualLanguageSeoPack;
+  urdu?: BilingualLanguageSeoPack;
+  shortsOptimization?: ShortsOptimizationSummary;
+}
+
+export interface AutoVideoSeoResponse {
+  language: OutputLanguage;
+  topic: string;
+  contentMode: AnimatedContentMode;
+  shorts: VideoSeoBundle;
+  long: VideoSeoBundle;
   demoMode?: boolean;
   demoNotice?: string;
 }

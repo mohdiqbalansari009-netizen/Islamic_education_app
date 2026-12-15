@@ -10,12 +10,26 @@ import {
   handleSeo,
 } from './server/handlers';
 import { handleShortsStory } from './server/shortsHandler';
+import { handleVideoSeo } from './server/videoSeoHandler';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+
+// Ensure static media assets (images & HD videos) always carry CORS headers for Canvas/MP4 export
+app.use((req, res, next) => {
+  if (
+    req.path.startsWith('/assets/') ||
+    req.path.startsWith('/videos/') ||
+    req.path.startsWith('/src/assets/')
+  ) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+  next();
+});
 
 // Always return valid JSON for malformed JSON bodies on /api/*
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -53,6 +67,11 @@ app.post('/api/islamic', async (req, res) => {
 
 app.post('/api/shorts-story', async (req, res) => {
   const result = await handleShortsStory(req.body);
+  res.status(result.status).json(result.body);
+});
+
+app.post('/api/video-seo', async (req, res) => {
+  const result = await handleVideoSeo(req.body);
   res.status(result.status).json(result.body);
 });
 

@@ -417,6 +417,42 @@ export const ISLAMIC_THUMBNAIL_BACKDROPS = [
     accent: '#D4AF37',
   },
   {
+    id: 'makkah_kaaba',
+    label: { en: 'Makkah & Kaaba', hi: 'मक्का व काबा' },
+    src: '/src/assets/images/makkah_kaaba_night_1797269686850.jpg',
+    accent: '#D4AF37',
+  },
+  {
+    id: 'makkah_sunrise',
+    label: { en: 'Makkah Sunrise', hi: 'मक्का सुबह' },
+    src: '/src/assets/images/makkah_haram_sunrise_1797269690057.jpg',
+    accent: '#F3D88B',
+  },
+  {
+    id: 'madinah_nabawi',
+    label: { en: 'Masjid-e-Nabawi', hi: 'मस्जिद-ए-नबवी' },
+    src: '/src/assets/images/madinah_nabawi_courtyard_1797269688189.jpg',
+    accent: '#10B981',
+  },
+  {
+    id: 'green_dome',
+    label: { en: 'Green Dome', hi: 'गुंबद-ए-ख़ज़रा' },
+    src: '/src/assets/images/madinah_green_dome_1797269689495.jpg',
+    accent: '#10B981',
+  },
+  {
+    id: 'masjid_aqsa',
+    label: { en: 'Masjid al-Aqsa', hi: 'मस्जिद अल-अक़्सा' },
+    src: '/src/assets/images/masjid_al_aqsa_gold_1797269691334.jpg',
+    accent: '#D4AF37',
+  },
+  {
+    id: 'ramadan_night',
+    label: { en: 'Ramadan & Jummah', hi: 'रमज़ान व जुम्मा' },
+    src: '/src/assets/images/ramadan_jummah_night_1797269689674.jpg',
+    accent: '#E8CC75',
+  },
+  {
     id: 'sanctuary_hero',
     label: { en: 'Lantern Sanctuary', hi: 'रोशन फ़ानूस' },
     src: '/src/assets/images/islamic_creator_hero_1797164343058.jpg',

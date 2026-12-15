@@ -90,10 +90,12 @@ export async function generateWithRetry(
   try {
     return await generateWithSingleModelRetry(ai, params);
   } catch (err) {
-    if (isPrimaryModel && isQuotaExceededError(err)) {
-      primaryQuotaExhaustedUntil = Date.now() + 10 * 60 * 1000;
+    if (isPrimaryModel && (isQuotaExceededError(err) || isTransientGeminiError(err))) {
+      if (isQuotaExceededError(err)) {
+        primaryQuotaExhaustedUntil = Date.now() + 10 * 60 * 1000;
+      }
       console.warn(
-        `Gemini primary model (${GEMINI_MODEL_NAME}) reached quota limit (429); retrying with ${GEMINI_FALLBACK_MODEL_NAME}.`
+        `Gemini primary model (${GEMINI_MODEL_NAME}) returned temporary error; retrying with ${GEMINI_FALLBACK_MODEL_NAME}.`
       );
       return generateWithSingleModelRetry(ai, {
         ...params,

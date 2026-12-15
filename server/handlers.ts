@@ -19,6 +19,13 @@ import {
   buildDemoIslamicResponse,
   buildDemoSeoResponse,
 } from './demoMode';
+import {
+  BILINGUAL_LANG_PACK_SCHEMA,
+  detectIslamicTopicProfile,
+  normalizeBilingualPack,
+  normalizeShortsOptimization,
+  SHORTS_OPTIMIZATION_SCHEMA,
+} from './videoSeoHandler';
 
 export interface HandlerResult {
   status: number;
@@ -54,6 +61,7 @@ export function handleHealth(): HandlerResult {
         '/api/growth',
         '/api/islamic',
         '/api/shorts-story',
+        '/api/video-seo',
       ],
     },
   };
@@ -99,62 +107,141 @@ export async function handleSeo(payload: unknown): Promise<HandlerResult> {
     }
 
     const isShorts = normalizedFormat === 'shorts';
-    const langLabel = resolveOutputLangLabel(normalizedLang);
-
-    const prompt = `Generate a complete YouTube SEO pack strictly in ${langLabel}.
-Video Format: ${isShorts ? 'YouTube Shorts (vertical, under 60 seconds, punchy hook)' : 'YouTube Long-Form Video (16:9, searchable evergreen + clickworthy)'}
-Channel Niche: ${nicheStr}
-Topic: "${topic.trim()}"
-
-Requirements:
-- 6 viral-style yet honest, high-CTR titles tailored for ${isShorts ? 'Shorts feed' : 'YouTube Browse & Search'}. Keep titles crisp (ideally 45-70 chars).
-- A complete ready-to-paste SEO description with a strong opening 2-line hook, natural keyword integration, ${isShorts ? 'short engagement CTA' : 'video summary + sample timestamps outline + subscribe CTA'}.
-- 10 relevant hashtags (include #Shorts if Shorts mode).
-- 18 searchable YouTube tags/keywords (short & long-tail mix, total combined character length under 480 characters).
-- 3 concise SEO optimization tips specific to this topic.`;
-
-    const response = await generateWithRetry(ai, {
-      model: GEMINI_MODEL_NAME,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are an expert YouTube SEO strategist for Hindi, Urdu, English, and Hinglish creators. Produce clean, ready-to-paste YouTube Studio copy with zero fluff and high search relevance.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            titles: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  angle: { type: Type.STRING },
-                },
-                required: ['title', 'angle'],
-              },
-            },
-            description: { type: Type.STRING },
-            hashtags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            tags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            seoTips: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-          },
-          required: ['titles', 'description', 'hashtags', 'tags', 'seoTips'],
-        },
-      },
+    const detectedProfile = detectIslamicTopicProfile({
+      topic: topic.trim(),
+      title: topic.trim(),
     });
 
-    const parsed = parseModelJson<Record<string, unknown>>(response.text);
-    return { status: 200, body: { ...parsed, demoMode: false } };
+    const prompt = `Generate an authentic, high-discoverability BILINGUAL (Hindi + Urdu) YouTube SEO pack for the channel "Deen with Iqbal".
+Video Format: ${isShorts ? 'YouTube Shorts (9:16 vertical, crisp 2-second hook, Shorts Feed discoverability)' : 'YouTube Long-Form Video (16:9 widescreen, searchable evergreen + structured description)'}
+Channel Niche: ${nicheStr}
+Detected Subject Category: ${detectedProfile.categoryLabel}
+Topic: "${topic.trim()}"
+
+MANDATORY OUTPUTS (ALWAYS GENERATE BOTH HINDI SEO AND URDU SEO):
+1. "hindi" (strictly Devanagari Hindi — हिंदी):
+   - "primaryTitle": Short, catchy, honest YouTube Title (${isShorts ? '40-68 chars' : '50-85 chars'}).
+   - "alternativeTitles": EXACTLY 3 alternative Hindi titles (with short Hindi angle labels).
+   - "twoSecondHook": Powerful 2-second opening hook in Hindi.
+   - "description": Topic-grounded SEO description in Hindi. The FIRST 2 LINES must be impactful and immediately explain the video's true value. Mention "Deen with Iqbal".
+   - "hashtags": STRICTLY 3 to 5 relevant hashtags ONLY (${isShorts ? 'MUST include #Shorts and #DeenWithIqbal + 1-3 strictly topic-matched hashtags' : 'MUST include #DeenWithIqbal + 2-4 topic-matched hashtags'}). NO irrelevant or misleading hashtags.
+   - "searchKeywords": 6 to 8 relevant Hindi & bilingual search keywords.
+   - "tags": 10 to 14 clean, topic-specific YouTube tags (no #, under 450 total chars, no keyword stuffing).
+
+2. "urdu" (strictly Urdu script — اردو, ZERO Devanagari):
+   - "primaryTitle": Beautiful, compelling YouTube Title in Urdu (${isShorts ? '40-68 chars' : '50-85 chars'}).
+   - "alternativeTitles": EXACTLY 3 alternative Urdu titles (with short Urdu angle labels).
+   - "twoSecondHook": Compelling 2-second opening hook in Urdu.
+   - "description": Complete SEO description in Urdu with impactful first 2 lines. Mention "Deen with Iqbal".
+   - "hashtags": STRICTLY 3 to 5 relevant hashtags ONLY (${isShorts ? 'include #Shorts + #DeenWithIqbal + topic-matched hashtags' : 'include #DeenWithIqbal + topic-matched hashtags'}).
+   - "searchKeywords": 6 to 8 relevant Urdu & Islamic search keywords.
+   - "tags": 10 to 14 clean, relevant YouTube tags for Urdu viewers.
+
+3. "shortsOptimization":
+   - "openingHookHi": Crisp 2-second Hindi hook.
+   - "openingHookUr": Crisp 2-second Urdu hook.
+   - "detectedCategory": Exact topic category (e.g., Islamic History, Quran, Sahih Hadith, Islamic Quotes, Naseehat, Seerat-un-Nabi ﷺ, Makkah & Madinah, or exact niche).
+   - "audienceFocus": 1 clear sentence describing the target viewers.
+   - "matchedTrendingKeywords": 3 to 5 trending keywords ONLY if they genuinely match this video's topic.
+   - "discoverabilityTips": 3 honest, practical tips for Search discoverability and Shorts Feed retention.
+
+STRICT RULES:
+- Base SEO strictly on the real video topic.
+- Use topic-specific keywords (different keywords for Islamic History, Quran, Hadith, Quotes/Naseehat, Seerat-un-Nabi ﷺ, Makkah/Madinah).
+- NEVER include false religious claims, fake Hadith, fabricated Quran citations, keyword stuffing, misleading hashtags, algorithm tricks, or "guaranteed viral" promises.`;
+
+    try {
+      const response = await generateWithRetry(ai, {
+        model: GEMINI_MODEL_NAME,
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are an expert bilingual Hindi & Urdu YouTube SEO strategist for "Deen with Iqbal". Produce honest, topic-accurate, non-spammy YouTube SEO metadata optimized for Search discoverability and Shorts Feed retention.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              hindi: BILINGUAL_LANG_PACK_SCHEMA,
+              urdu: BILINGUAL_LANG_PACK_SCHEMA,
+              shortsOptimization: SHORTS_OPTIMIZATION_SCHEMA,
+            },
+            required: ['hindi', 'urdu', 'shortsOptimization'],
+          },
+        },
+      });
+
+      const parsed = parseModelJson<Record<string, unknown>>(response.text);
+      const demoFallback = buildDemoSeoResponse({
+        topic: topic.trim(),
+        format: normalizedFormat,
+        outputLang: normalizedLang,
+        niche: nicheStr,
+      });
+
+      const hindi = normalizeBilingualPack(
+        parsed.hindi,
+        'hi',
+        normalizedFormat,
+        demoFallback.hindi
+      );
+      const urdu = normalizeBilingualPack(
+        parsed.urdu,
+        'ur',
+        normalizedFormat,
+        demoFallback.urdu
+      );
+      const shortsOptimization = normalizeShortsOptimization(
+        parsed.shortsOptimization,
+        hindi,
+        urdu,
+        demoFallback.shortsOptimization
+      );
+
+      const primaryPack = normalizedLang === 'ur' ? urdu : hindi;
+      return {
+        status: 200,
+        body: {
+          demoMode: false,
+          titles: [
+            {
+              title: primaryPack.primaryTitle,
+              angle: normalizedLang === 'ur' ? 'اہم ٹائٹل' : 'मुख्य टाइटल',
+            },
+            ...primaryPack.alternativeTitles,
+            {
+              title: (normalizedLang === 'ur' ? hindi : urdu).primaryTitle,
+              angle: normalizedLang === 'ur' ? 'मुख्य हिंदी टाइटल' : 'اہم اردو ٹائٹل',
+            },
+          ],
+          description: primaryPack.description,
+          hashtags: primaryPack.hashtags,
+          tags: primaryPack.tags,
+          seoTips: shortsOptimization.discoverabilityTips,
+          hindi,
+          urdu,
+          shortsOptimization,
+        },
+      };
+    } catch (geminiErr) {
+      logGeminiHandlerError('handleSeo', geminiErr);
+      const formatted = formatGeminiError(geminiErr);
+      if (formatted.status === 429 || formatted.status === 503) {
+        return {
+          status: 200,
+          body: buildDemoSeoResponse({
+            topic: topic.trim(),
+            format: normalizedFormat,
+            outputLang: normalizedLang,
+            niche: nicheStr,
+            demoNotice:
+              formatted.status === 429
+                ? 'Gemini free-tier daily quota reached — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.'
+                : 'Gemini AI is temporarily busy — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.',
+          }),
+        };
+      }
+      return { status: formatted.status, body: { error: formatted.message } };
+    }
   } catch (err) {
     logGeminiHandlerError('handleSeo', err);
     const formatted = formatGeminiError(err);

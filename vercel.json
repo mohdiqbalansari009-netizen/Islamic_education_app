@@ -6,6 +6,15 @@
       "maxDuration": 30
     }
   },
+  "headers": [
+    {
+      "source": "/(assets|videos)/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/).*)",
