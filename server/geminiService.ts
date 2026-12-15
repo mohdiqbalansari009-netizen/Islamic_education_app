@@ -135,6 +135,14 @@ export function markModelQuotaExhausted(model: string, err?: unknown): void {
   modelQuotaCooldownUntil.set(model, Date.now() + cooldownMs);
 }
 
+export function markModelTransientBackoff(model: string, durationMs = 2 * 60 * 1000): void {
+  const existing = modelQuotaCooldownUntil.get(model) ?? 0;
+  const until = Date.now() + durationMs;
+  if (until > existing) {
+    modelQuotaCooldownUntil.set(model, until);
+  }
+}
+
 async function generateWithSingleModelRetry(
   ai: GoogleGenAI,
   params: GenerateContentParameters
@@ -146,7 +154,7 @@ async function generateWithSingleModelRetry(
     } catch (err) {
       lastError = err;
       if (attempt === 0 && isTransientGeminiError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, 900));
+        await new Promise((resolve) => setTimeout(resolve, 750));
         continue;
       }
       throw err;
@@ -157,7 +165,7 @@ async function generateWithSingleModelRetry(
 
 /**
  * Calls ai.models.generateContent across verified available models with:
- * 1. Per-model 429 quota cooldown so exhausted free-tier models are skipped immediately.
+ * 1. Per-model 429 quota cooldown & short 503/500 transient backoff so overloaded or exhausted models are skipped cleanly.
  * 2. Transient 503/500 retry with backoff on the active model.
  * 3. Automatic cascade across GEMINI_TEXT_MODEL_CHAIN when a model hits 429, 503, or 404.
  * If all models fail, rethrows the real error so callers return an honest HTTP error.
@@ -193,13 +201,15 @@ export async function generateWithRetry(
 
       if (quotaHit) {
         markModelQuotaExhausted(model, err);
+      } else if (transientHit) {
+        markModelTransientBackoff(model);
       }
 
       const hasNextModel = idx < candidateModels.length - 1;
       if (hasNextModel && (quotaHit || transientHit || notFoundHit)) {
         const nextModel = candidateModels[idx + 1];
-        console.warn(
-          `Gemini model (${model}) failed (${quotaHit ? '429 quota' : transientHit ? '503/500 transient' : '404 unavailable'}); trying fallback model (${nextModel}).`
+        console.info(
+          `Gemini model failover: ${model} (${quotaHit ? '429 quota' : transientHit ? '503/500 transient' : '404 unavailable'}) -> ${nextModel}`
         );
         continue;
       }

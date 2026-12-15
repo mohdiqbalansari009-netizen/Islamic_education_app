@@ -578,8 +578,8 @@ async function callGeminiUrduTts(params: {
         if (quotaHit) {
           markModelQuotaExhausted(model, err);
           if (idx < modelOrder.length - 1) {
-            console.warn(
-              `Urdu TTS model (${model}) hit 429 quota; switching to ${modelOrder[idx + 1]}.`
+            console.info(
+              `Urdu TTS failover: ${model} (429 quota) -> ${modelOrder[idx + 1]}`
             );
             break;
           }
@@ -589,8 +589,8 @@ async function callGeminiUrduTts(params: {
           continue;
         }
         if (transientHit && idx < modelOrder.length - 1) {
-          console.warn(
-            `Urdu TTS model (${model}) hit transient error; switching to ${modelOrder[idx + 1]}.`
+          console.info(
+            `Urdu TTS failover: ${model} (503/500 transient) -> ${modelOrder[idx + 1]}`
           );
           break;
         }
