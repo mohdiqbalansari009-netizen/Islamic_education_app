@@ -326,12 +326,12 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-display text-base font-bold text-[#F8FAF9]">
+          <h3 className="font-display text-base font-bold text-[#111111]">
             {uiLang === 'hi'
               ? 'मुफ़्त HD इस्लामिक थंबनेल स्टूडियो (गैर-चित्रात्मक)'
               : 'Free HD Islamic Thumbnail Studio (Non-Figurative)'}
           </h3>
-          <p className="text-xs text-[#9CC0B0] font-mono-num">
+          <p className="text-xs text-[#666666] font-mono-num">
             {format === 'shorts'
               ? '1080 × 1920 PNG · Hindi / Urdu / English'
               : '1280 × 720 PNG · Hindi / Urdu / English'}
@@ -341,7 +341,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#04140E] transition-colors hover:bg-[#E8CC75] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#D62828] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#B91C1C] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="h-4 w-4" />
           <span>
@@ -351,7 +351,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
       </div>
 
       {/* Live Canvas Preview */}
-      <div className="overflow-hidden rounded-xl border border-[#D4AF37]/25 bg-[#030F0B] p-2">
+      <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-2">
         <canvas
           ref={canvasRef}
           width={width}
@@ -367,7 +367,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
       {/* Click-to-Apply AI Text Suggestions */}
       {suggestedTexts.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-medium text-[#F3D88B]">
+          <p className="mb-2 text-xs font-medium text-[#16834A]">
             {uiLang === 'hi'
               ? 'AI सुझाए गए हेडलाइन टेक्स्ट (थंबनेल पर लगाने के लिए क्लिक करें):'
               : 'AI Headline Suggestions (click any to apply to canvas):'}
@@ -378,7 +378,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
                 key={i}
                 type="button"
                 onClick={() => setPrimaryText(txt)}
-                className="min-h-[38px] rounded-lg border border-[#D4AF37]/25 bg-[#0A221A] px-3 py-1.5 text-xs font-medium text-[#F8FAF9] transition-colors hover:border-[#D4AF37] hover:text-[#F3D88B] cursor-pointer"
+                className="min-h-[38px] rounded-lg border border-[#E5E7EB] bg-[#ECFDF3] px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:border-[#16834A] hover:text-[#16834A] cursor-pointer"
               >
                 {txt}
               </button>
@@ -390,7 +390,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
       {/* Typography & Motif Controls */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9CC0B0]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi'
               ? 'मुख्य हेडलाइन (हिंदी / اردو / English)'
               : 'Main Headline (Hindi / اردو / English)'}
@@ -401,12 +401,12 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
             onChange={(e) => setPrimaryText(e.target.value)}
             maxLength={70}
             dir={ARABIC_SCRIPT_REGEX.test(primaryText) ? 'rtl' : 'ltr'}
-            className="w-full min-h-[44px] rounded-lg border border-[#10B981]/25 bg-[#04140E] px-3.5 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+            className="w-full min-h-[44px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#16834A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9CC0B0]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'सबटाइटल / संदर्भ लाइन' : 'Subtitle / Reference Line'}
           </label>
           <input
@@ -415,12 +415,12 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
             onChange={(e) => setSecondaryText(e.target.value)}
             maxLength={95}
             dir={ARABIC_SCRIPT_REGEX.test(secondaryText) ? 'rtl' : 'ltr'}
-            className="w-full min-h-[44px] rounded-lg border border-[#10B981]/25 bg-[#04140E] px-3.5 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+            className="w-full min-h-[44px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#16834A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9CC0B0]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'टॉप लेबल (वैकल्पिक)' : 'Top Kicker Label (Optional)'}
           </label>
           <input
@@ -428,12 +428,12 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
             value={kickerText}
             onChange={(e) => setKickerText(e.target.value)}
             maxLength={28}
-            className="w-full min-h-[44px] rounded-lg border border-[#10B981]/25 bg-[#04140E] px-3.5 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+            className="w-full min-h-[44px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#16834A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#9CC0B0]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'फ़्रेम और एक्सेंट रंग' : 'Frame & Accent Color'}
           </label>
           <div className="flex items-center gap-2">
@@ -448,8 +448,8 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
                 onClick={() => setAccentColor(swatch.color)}
                 className={`min-h-[44px] flex-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                   accentColor === swatch.color
-                    ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F3D88B]'
-                    : 'border-[#10B981]/20 bg-[#04140E] text-[#9CC0B0]'
+                    ? 'border-[#16834A] bg-[#ECFDF3] text-[#16834A]'
+                    : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#666666]'
                 }`}
               >
                 {swatch.name}
@@ -461,7 +461,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
 
       {/* Top Arabic Calligraphic Header Preset */}
       <div>
-        <span className="mb-2 block text-xs font-medium text-[#9CC0B0]">
+        <span className="mb-2 block text-xs font-medium text-[#666666]">
           {uiLang === 'hi' ? 'शीर्ष अरबी कैलीग्राफ़ी मोटिफ़' : 'Top Arabic Calligraphy Motif'}
         </span>
         <div className="flex flex-wrap gap-2">
@@ -472,8 +472,8 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
               onClick={() => setTopCalligraphy(m.text)}
               className={`min-h-[38px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 topCalligraphy === m.text
-                  ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F3D88B]'
-                  : 'border-[#10B981]/20 bg-[#04140E] text-[#D1FAE5] hover:border-[#D4AF37]/50'
+                  ? 'border-[#16834A] bg-[#ECFDF3] text-[#16834A]'
+                  : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#111111] hover:border-[#16834A]/35'
               }`}
             >
               {m.label}
@@ -485,7 +485,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
       {/* Non-Figurative Islamic Backdrops + Upload */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#9CC0B0]">
+          <span className="text-xs font-medium text-[#666666]">
             {uiLang === 'hi'
               ? 'गैर-चित्रात्मक इस्लामिक बैकग्राउंड चुनें या फ़ोटो अपलोड करें'
               : 'Non-Figurative Architectural Backdrops or Upload Photo'}
@@ -501,7 +501,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/30 bg-[#0A221A] px-3 py-1.5 text-xs font-medium text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#ECFDF3] px-3 py-1.5 text-xs font-medium text-[#16834A] hover:border-[#16834A] cursor-pointer"
             >
               <ImagePlus className="h-3.5 w-3.5" />
               <span>{uiLang === 'hi' ? 'फ़ोटो अपलोड' : 'Upload Photo'}</span>
@@ -510,7 +510,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
               <button
                 type="button"
                 onClick={() => setCustomImageUrl(null)}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#10B981]/25 px-2.5 text-xs text-[#9CC0B0] hover:text-white cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 text-xs text-[#666666] hover:text-[#111111] cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 <span>Reset</span>
@@ -530,8 +530,8 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
               }}
               className={`group overflow-hidden rounded-lg border text-start transition-colors cursor-pointer ${
                 !customImageUrl && backdropId === bg.id
-                  ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]'
-                  : 'border-[#10B981]/20 hover:border-[#D4AF37]/50'
+                  ? 'border-[#16834A] ring-1 ring-[#16834A]'
+                  : 'border-[#E5E7EB] hover:border-[#16834A]/35'
               }`}
             >
               <img
@@ -540,7 +540,7 @@ export const IslamicThumbnailCanvas: React.FC<IslamicThumbnailCanvasProps> = ({
                 referrerPolicy="no-referrer"
                 className="aspect-video w-full object-cover"
               />
-              <div className="truncate bg-[#04140E] px-2 py-1.5 text-[11px] text-[#D1FAE5]">
+              <div className="truncate bg-[#F5F5F5] px-2 py-1.5 text-[11px] text-[#111111]">
                 {bg.label[uiLang]}
               </div>
             </button>

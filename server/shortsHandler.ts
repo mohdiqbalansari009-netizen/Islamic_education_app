@@ -6,20 +6,29 @@ import {
   getGeminiClient,
   logGeminiHandlerError,
   parseModelJson,
-} from './geminiService';
-import type { HandlerResult } from './handlers';
+} from './geminiService.ts';
+import type { HandlerResult } from './handlers.ts';
 
 const VALID_VISUAL_KEYS = [
   'makkah_kaaba_video',
   'madinah_nabawi_video',
   'green_dome_video',
   'makkah_sunrise_video',
+  'masjid_aqsa_video',
+  'rain_courtyard_video',
+  'quran_sunbeams_video',
+  'ancient_city_video',
   'makkah_kaaba_night',
   'makkah_haram_sunrise',
+  'madinah_sunset_dome',
   'madinah_nabawi_courtyard',
   'madinah_green_dome',
-  'madinah_sunset_dome',
   'masjid_al_aqsa_gold',
+  'quran_rehal_closeup',
+  'rain_mosque_courtyard',
+  'arabian_night_moonlight',
+  'geometric_lantern_arch',
+  'ancient_islamic_city_dawn',
   'ramadan_jummah_night',
   'mountain_dawn',
   'caravan_dunes',
@@ -41,6 +50,7 @@ type VisualKey = (typeof VALID_VISUAL_KEYS)[number];
 type ContentMode = 'story' | 'quotes';
 
 const VALID_CAMERA_MOTIONS = [
+  'drone_aerial',
   'zoom_in',
   'pan_right',
   'pan_left',
@@ -1149,21 +1159,75 @@ function buildDemoAnimatedContent(
       ? prioritizeQuoteBank(getDemoQuoteBank(effectiveLang), cleanTopic)
       : getDemoStoryBank(effectiveLang);
 
-  const sacredPriorityCycle: VisualKey[] = [
+  const quotesPriorityPool: VisualKey[] = [
     'makkah_kaaba_video',
-    'madinah_sunset_dome',
-    'madinah_nabawi_video',
+    'quran_sunbeams_video',
     'green_dome_video',
+    'rain_courtyard_video',
+    'madinah_nabawi_video',
+    'masjid_aqsa_video',
+    'makkah_sunrise_video',
+    'arabian_night_moonlight',
+    'geometric_lantern_arch',
+    'madinah_sunset_dome',
+    'quran_rehal_closeup',
+    'rain_mosque_courtyard',
+    'ramadan_jummah_night',
     'makkah_kaaba_night',
     'madinah_green_dome',
-    'madinah_nabawi_courtyard',
     'masjid_al_aqsa_gold',
-    'ramadan_jummah_night',
-    'makkah_sunrise_video',
+    'madinah_nabawi_courtyard',
     'makkah_haram_sunrise',
+    'courtyard_sanctuary',
+    'andalusia_arches',
+    'lantern_hall',
+    'turquoise_dome',
+    'emerald_arch',
+    'madinah_palms',
+    'manuscript_desk',
+    'mountain_dawn',
+    'desert_oasis',
+    'caravan_dunes',
+    'house_of_wisdom',
+    'observatory_dome',
   ];
 
-  let lastVisual: VisualKey | null = null;
+  // Historically appropriate pre-modern environments + real 1080p video clips for Documentary Stories
+  const historyPriorityPool: VisualKey[] = [
+    'ancient_city_video',
+    'caravan_dunes',
+    'masjid_aqsa_video',
+    'arabian_night_moonlight',
+    'quran_sunbeams_video',
+    'geometric_lantern_arch',
+    'rain_courtyard_video',
+    'ancient_islamic_city_dawn',
+    'mountain_dawn',
+    'madinah_palms',
+    'house_of_wisdom',
+    'manuscript_desk',
+    'observatory_dome',
+    'andalusia_arches',
+    'historic_harbor',
+    'desert_oasis',
+    'golden_citadel',
+    'turquoise_dome',
+    'courtyard_sanctuary',
+    'emerald_arch',
+    'lantern_hall',
+    'quran_rehal_closeup',
+    'rain_mosque_courtyard',
+    'masjid_al_aqsa_gold',
+    'makkah_sunrise_video',
+    'green_dome_video',
+    'makkah_kaaba_video',
+    'madinah_nabawi_video',
+    'ramadan_jummah_night',
+    'madinah_sunset_dome',
+  ];
+
+  const activePool = contentMode === 'quotes' ? quotesPriorityPool : historyPriorityPool;
+  const usedInDemo = new Set<VisualKey>();
 
   const scenes = Array.from({ length: sceneCount }, (_, idx) => {
     let templateIndex: number;
@@ -1178,16 +1242,13 @@ function buildDemoAnimatedContent(
     }
 
     const tpl = bank[templateIndex];
-    let visualKey: VisualKey =
-      contentMode === 'quotes'
-        ? sacredPriorityCycle[idx % sacredPriorityCycle.length]
-        : idx % 2 === 0
-          ? sacredPriorityCycle[Math.floor(idx / 2) % sacredPriorityCycle.length]
-          : tpl.visualKey;
-    if (visualKey === lastVisual) {
-      visualKey = VALID_VISUAL_KEYS[(idx + 3) % VALID_VISUAL_KEYS.length];
+    // Strictly unique background for every scene (no repeated backgrounds across scenes)
+    let visualKey: VisualKey = activePool[idx % activePool.length];
+    if (usedInDemo.has(visualKey)) {
+      const unused = activePool.find((k) => !usedInDemo.has(k)) || VALID_VISUAL_KEYS.find((k) => !usedInDemo.has(k));
+      if (unused) visualKey = unused;
     }
-    lastVisual = visualKey;
+    usedInDemo.add(visualKey);
 
     return {
       sceneNumber: idx + 1,
@@ -1235,19 +1296,19 @@ function buildDemoAnimatedContent(
           en: 'Authenticity Standard: Zero fabricated Quran verses or Hadith numbers. Every slide is grounded in verified Surah references, Sahih Hadith principles, or respected Islamic Naseehat.',
         }
       : {
-          hi: 'प्रामाणिक स्रोत नियम: क़ुरआन, सहीह बुखारी और क्लासिकल सीरत (इब्न हिशाम / इब्न कसीर) के हवालों को अलग पहचानें। कोई गढ़ी हुई आयत या हदीस नहीं।',
-          ur: 'مستند حوالہ اصول: قرآنِ مجید، صحیح بخاری اور کتبِ سیرت (ابنِ ہشام، ابنِ کثیر) کو الگ الگ پہچان کر پیش کریں۔ کوئی من گھڑت روایت نہیں۔',
+          hi: 'प्रामाणिक स्रोत नियम: क़ुरआन, सहीह बुखारी और क्लासिकल सीरत (इब्न हिशाम / इब्न कसीर) के हवालों को अलग पहचानें। वीडियो के सभी सिनेमैटिक दृश्य केवल प्रतीकात्मक ऐतिहासिक बैकड्रॉप हैं, वास्तविक ऐतिहासिक फ़ोटोग्राफ़ नहीं। पैग़म्बरों का कोई चित्रण नहीं।',
+          ur: 'مستند حوالہ اصول: قرآنِ مجید، صحیح بخاری اور کتبِ سیرت (ابنِ ہشام، ابنِ کثیر) کو الگ پہچانیں۔ تمام سنیما مناظر محض تمثیلی تاریخی پس منظر ہیں، اصل تاریخی تصاویر نہیں۔ انبیاء کرام کی کوئی تصویر کشی نہیں۔',
           hinglish:
-            'Authenticity Rule: Always distinguish Quran & Sahih al-Bukhari narrations from classical Seerah works (Ibn Hisham, Ibn Kathir). Zero invented verses or Hadith.',
-          en: 'Source Framework: Strictly separates Noble Quran and Sahih al-Bukhari from classical Seerah and history works (Ibn Hisham, Ibn Kathir). Zero fabricated citations.',
+            'Authenticity Rule: Distinguish Quran & Sahih al-Bukhari from classical Seerah works (Ibn Hisham, Ibn Kathir). Cinematic visuals are illustrative historical backdrops, not authentic historical photographs. Zero depiction of Prophets.',
+          en: 'Source Framework: Separates Noble Quran & Sahih al-Bukhari from classical Seerah/History works (Ibn Hisham, Ibn Kathir). All cinematic visuals are illustrative atmospheric backdrops—not authentic historical photographs—with zero depiction of Prophets.',
         };
 
   const unverifiedNoteByLang: Record<OutputLangCode, string> = {
-    hi: 'प्रकाशित करने से पहले किसी भी विशिष्ट आयत, हदीस नंबर या ऐतिहासिक तारीख़ की जाँच प्रमाणित पुस्तकों से अवश्य करें।',
-    ur: 'اشاعت سے پہلے کسی بھی مخصوص آیت، حدیث نمبر یا تاریخ کی تصدیق مستند کتب سے ضرور کریں۔',
+    hi: 'प्रकाशित करने से पहले किसी भी विशिष्ट आयत, हदीस नंबर या ऐतिहासिक तारीख़ की जाँच प्रमाणित पुस्तकों से अवश्य करें। सिनेमैटिक विज़ुअल्स केवल प्रस्तुति के लिए हैं।',
+    ur: 'اشاعت سے پہلے کسی بھی مخصوص آیت، حدیث نمبر یا تاریخ کی تصدیق مستند کتب سے ضرور کریں۔ سنیما مناظر صرف تمثیلی پیشکش کے لیے ہیں۔',
     hinglish:
-      'Cross-check any specific Ayah, Hadith number, or historical date in printed authenticated books before publishing.',
-    en: 'Verify any exact Ayah, Hadith number, or Hijri date against printed authenticated sources before publishing.',
+      'Cross-check any specific Ayah, Hadith number, or historical date in printed authenticated books before publishing. Visual scenes are illustrative cinematic backdrops only.',
+    en: 'Verify any exact Ayah, Hadith number, or Hijri date against printed authenticated sources before publishing. Cinematic scenes are illustrative backdrops, not historical photographs.',
   };
 
   return {
@@ -1268,18 +1329,30 @@ function buildDemoAnimatedContent(
   };
 }
 
-const VISUAL_CATALOG_GUIDE = `AVAILABLE 25 PREMIUM NON-FIGURATIVE ISLAMIC visualKey VALUES (prioritize Makkah Kaaba, Madinah Masjid-e-Nabawi, Green Dome Sunset, Masjid al-Aqsa, Ramadan/Jummah visuals & HD videos; NEVER repeat the same visualKey on two consecutive slides/scenes):
-- "makkah_kaaba_video": HD Cinematic Motion Video of Sacred Kaaba & Masjid al-Haram at peaceful night
-- "makkah_sunrise_video": HD Cinematic Motion Video of Makkah Haram golden sunrise
-- "madinah_nabawi_video": HD Cinematic Motion Video of Masjid-e-Nabawi grand courtyard & umbrellas at dusk
-- "green_dome_video": HD Cinematic Motion Video of the iconic Green Dome (Gumbad-e-Khazra) in Madinah
-- "madinah_sunset_dome": 4K Golden Sunset Photograph of Masjid-e-Nabawi minarets and Green Dome (Gumbad-e-Khazra)
-- "makkah_kaaba_night": 4K Photograph of Sacred Kaaba & Masjid al-Haram illuminated at night
-- "makkah_haram_sunrise": 4K Photograph of Makkah Sharif & Masjid al-Haram at golden sunrise
-- "madinah_nabawi_courtyard": 4K Photograph of Masjid-e-Nabawi courtyard canopies in Madinah
-- "madinah_green_dome": 4K Photograph of Green Dome (Gumbad-e-Khazra) & twilight crescent
-- "masjid_al_aqsa_gold": 4K Photograph of Masjid al-Aqsa & golden Dome of the Rock at golden hour
-- "ramadan_jummah_night": 4K Photograph of Ramadan & Jummah night prayer hall with lanterns & crescent
+const VISUAL_CATALOG_GUIDE = `AVAILABLE 34 PREMIUM NON-FIGURATIVE ISLAMIC visualKey VALUES (mix 1080p cinematic video clips AND photorealistic DSLR scenes; STRICTLY NEVER repeat the same visualKey in different scenes):
+1080p FULL HD CINEMATIC VIDEO CLIPS (prioritize mixing real motion clips into every video!):
+- "makkah_kaaba_video": 1080p Cinematic Motion Clip of Sacred Kaaba & Masjid al-Haram at peaceful night
+- "makkah_sunrise_video": 1080p Aerial Motion Clip of Makkah Haram golden sunrise
+- "madinah_nabawi_video": 1080p Aerial Motion Clip of Masjid-e-Nabawi grand courtyard & canopies at dusk
+- "green_dome_video": 1080p Sunset Motion Clip of the iconic Green Dome (Gumbad-e-Khazra) in Madinah
+- "masjid_aqsa_video": 1080p Aerial Motion Clip of Masjid al-Aqsa & Golden Dome at golden hour
+- "rain_courtyard_video": 1080p Cinematic Motion Clip of gentle evening rain & lantern reflections on marble mosque courtyard
+- "quran_sunbeams_video": 1080p Macro Motion Clip of open Holy Quran on carved walnut rehal with golden morning sunbeams
+- "ancient_city_video": 1080p Documentary Aerial Clip of an ancient pre-modern sandstone Islamic city, minarets & date palm oasis at sunrise
+
+HIGH-RESOLUTION DSLR PHOTOGRAPHY SCENES:
+- "madinah_sunset_dome": HD DSLR Golden Sunset Photograph of Masjid-e-Nabawi minarets and Green Dome (Gumbad-e-Khazra)
+- "quran_rehal_closeup": HD Macro DSLR Photograph of open Holy Quran on carved wooden rehal bathed in diagonal golden sunbeams
+- "rain_mosque_courtyard": HD Twilight DSLR Photograph of gentle rain ripples & golden brass lantern reflections on white marble courtyard
+- "arabian_night_moonlight": HD Night Landscape DSLR Photograph of Arabian desert dunes under silver crescent moon & starry sky
+- "geometric_lantern_arch": HD Architectural DSLR Photograph of carved stone Islamic arcade, mashrabiya lattice shadows & glowing brass lanterns
+- "ancient_islamic_city_dawn": HD Documentary Aerial Photograph of ancient pre-modern sandstone Islamic city, palm groves & desert hills at dawn
+- "makkah_kaaba_night": HD Photograph of Sacred Kaaba & Masjid al-Haram illuminated at night
+- "makkah_haram_sunrise": HD Photograph of Makkah Sharif & Masjid al-Haram at golden sunrise
+- "madinah_nabawi_courtyard": HD Photograph of Masjid-e-Nabawi courtyard canopies in Madinah
+- "madinah_green_dome": HD Photograph of Green Dome (Gumbad-e-Khazra) & twilight crescent
+- "masjid_al_aqsa_gold": HD Photograph of Masjid al-Aqsa & golden Dome of the Rock at golden hour
+- "ramadan_jummah_night": HD Photograph of Ramadan & Jummah night prayer hall with brass lanterns & crescent
 - "mountain_dawn": Pre-dawn Hijaz desert mountain pass & crescent moon
 - "caravan_dunes": Sunlit Hijaz desert canyon & winding ancient caravan road at sunset
 - "madinah_palms": Serene ancient Madinah date palm oasis & gentle stone spring at dawn
@@ -1410,7 +1483,8 @@ SLIDE STRUCTURE & TIMING RULES (CRITICAL):
 - "urduCaptionText": empty string "".
 - "urduAttribution": empty string "".`
           }
-- NEVER assign the same visualKey to two consecutive slides.`
+- NEVER repeat the same visualKey across different slides — every slide MUST have a distinct visualKey, mixing 1080p cinematic video clips (*_video) with DSLR photography!
+- Rotate cameraMotion ("drone_aerial", "zoom_in", "pan_right", "pan_left", "zoom_out_parallax").`
         : `Create a complete, historically authentic ${totalDurationSec}-second (${sceneCount} scenes × ${sceneDurationSec} seconds each) visual animated Islamic History documentary video (SILENT TEXT-CAPTION VISUAL STORY with soft background music ONLY — NO voiceover!).
 
 Topic: "${rawTopic}"
@@ -1422,9 +1496,9 @@ Exact Number of Scenes Required: ${sceneCount}
 STRICT ISLAMIC AUTHENTICITY RULES:
 1. NEVER invent Quran verses, Arabic Ayahs, Hadith text, or Hadith reference numbers.
 2. Be historically accurate and deeply respectful of Prophet Muhammad ﷺ, all Prophets (عليه السلام), and Companions (رضي الله عنهم).
-3. Clearly distinguish primary sources (Noble Quran, Sahih al-Bukhari, Sahih Muslim) from classical Seerah/History books (Ibn Hisham, Ibn Kathir, Al-Tabari, Ar-Raheeq Al-Makhtum) in sourceNote.
+3. Clearly distinguish primary sources (Noble Quran, Sahih al-Bukhari, Sahih Muslim) from classical Seerah/History books (Ibn Hisham, Ibn Kathir, Al-Tabari, Ar-Raheeq Al-Makhtum) in sourceNote, AND clearly state that cinematic visuals are illustrative historical-style backdrops, NOT authentic historical photographs.
 4. Note any debated or unverified historical details honestly in unverifiedNote.
-5. NEVER depict Prophets or human faces visually — choose ONLY from the 25 non-figurative architectural/historical visualKey values below.
+5. NEVER depict Prophets or human faces visually — choose ONLY historically appropriate non-figurative environments from the 34 valid visualKey values below (prefer ancient_city_video, ancient_islamic_city_dawn, caravan_dunes, arabian_night_moonlight, mountain_dawn, madinah_palms, manuscript_desk, house_of_wisdom, observatory_dome, geometric_lantern_arch, masjid_aqsa_video, rain_courtyard_video, quran_sunbeams_video, historic_harbor, andalusia_arches).
 6. Write viewer-facing visual captions ONLY — NEVER include image prompts, voiceover directions, or coding text.
 
 ${VISUAL_CATALOG_GUIDE}
@@ -1436,8 +1510,8 @@ STORY STRUCTURE & TIMING RULES (CRITICAL):
 - Each scene's "captionLines" MUST have EXACTLY 2 short, crisp lines (3–6 words per line) in ${langLabel}.
 - Set "attribution" to a brief historical era/chapter tag or empty string "".
 - Set "urduCaptionText" and "urduAttribution" to empty string "".
-- NEVER assign the same visualKey to two consecutive scenes.
-- Rotate cameraMotion ("zoom_in", "pan_right", "pan_left", "zoom_out_parallax"), transition ("crossfade", "gold_wipe", "zoom_dissolve", "lantern_glow"), ambientEffect ("golden_dust", "crescent_stars", "warm_embers", "light_rays"), and sfxCue ("deep_drum", "page_turn", "whoosh", "chime").`;
+- NEVER repeat the same visualKey in different scenes — every scene MUST use a unique visualKey, blending 1080p video clips (*_video) with DSLR photography!
+- Rotate cameraMotion ("drone_aerial", "zoom_in", "pan_right", "pan_left", "zoom_out_parallax"), transition ("crossfade", "gold_wipe", "zoom_dissolve", "lantern_glow"), ambientEffect ("golden_dust", "crescent_stars", "warm_embers", "light_rays"), and sfxCue ("deep_drum", "page_turn", "whoosh", "chime").`;
 
     const responseSchema = {
       type: Type.OBJECT,

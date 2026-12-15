@@ -105,21 +105,21 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
   const tagsString = pack.tags.join(', ');
 
   return (
-    <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#071B14] p-4 sm:p-5 space-y-5">
+    <div className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-4 sm:p-5 space-y-5">
       {/* Section Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#10B981]/20 pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/40 px-2 py-0.5 text-[11px] font-bold text-[#F3D88B]">
+            <span className="inline-flex items-center rounded-md bg-[#ECFDF3] border border-[#16834A]/35 px-2 py-0.5 text-[11px] font-bold text-[#16834A]">
               {sectionNumber}. {isUr ? 'Urdu SEO · اردو' : 'Hindi SEO · हिंदी'}
             </span>
-            <span className="text-[11px] font-medium text-[#9CC0B0]">
+            <span className="text-[11px] font-medium text-[#666666]">
               Deen with Iqbal
             </span>
           </div>
           <h5
             dir={isUr ? 'rtl' : 'ltr'}
-            className={`mt-1.5 text-sm sm:text-base font-bold text-[#F8FAF9] ${
+            className={`mt-1.5 text-sm sm:text-base font-bold text-[#111111] ${
               isUr ? 'font-urdu-output text-right' : ''
             }`}
           >
@@ -134,10 +134,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           onClick={() =>
             onCopy(`${prefix}_pack`, formatSingleLangPackText(pack, formatLabel))
           }
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/45 bg-[#04140E] px-3 text-xs font-bold text-[#F3D88B] hover:border-[#D4AF37] hover:bg-[#0B2A1F] whitespace-nowrap cursor-pointer"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#16834A]/35 bg-[#F5F5F5] px-3 text-xs font-bold text-[#16834A] hover:border-[#16834A] hover:bg-[#ECFDF3] whitespace-nowrap cursor-pointer"
         >
           {copiedKey === `${prefix}_pack` ? (
-            <Check className="h-3.5 w-3.5 text-[#10B981]" />
+            <Check className="h-3.5 w-3.5 text-[#16834A]" />
           ) : (
             <Copy className="h-3.5 w-3.5" />
           )}
@@ -160,8 +160,8 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       {/* Primary YouTube Title */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#F3D88B]">
-            <Search className="h-3.5 w-3.5 text-[#10B981]" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[#16834A]">
+            <Search className="h-3.5 w-3.5 text-[#16834A]" />
             <span>
               {isUr
                 ? uiLang === 'hi'
@@ -171,17 +171,17 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
                   ? 'मुख्य YouTube टाइटल (हिंदी)'
                   : 'Primary YouTube Title (Hindi)'}
             </span>
-            <span className="font-mono-num text-[11px] font-normal text-[#8BB3A2]">
+            <span className="font-mono-num text-[11px] font-normal text-[#666666]">
               {pack.primaryTitle.length} chars
             </span>
           </div>
           <button
             type="button"
             onClick={() => onCopy(`${prefix}_primary_title`, pack.primaryTitle)}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#D4AF37]/40 bg-[#04140E] px-2.5 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#16834A]/35 bg-[#F5F5F5] px-2.5 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
           >
             {copiedKey === `${prefix}_primary_title` ? (
-              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              <Check className="h-3.5 w-3.5 text-[#16834A]" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -199,7 +199,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
 
         <div
           dir={isUr ? 'rtl' : 'ltr'}
-          className={`rounded-xl border border-[#D4AF37]/30 bg-[#04140E] px-4 py-3 text-sm sm:text-base font-bold text-[#F8FAF9] ${
+          className={`rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] px-4 py-3 text-sm sm:text-base font-bold text-[#111111] ${
             isUr ? 'font-urdu-output text-right text-base sm:text-lg leading-relaxed' : ''
           }`}
         >
@@ -210,8 +210,8 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       {/* 2-Second Opening Hook */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
-            <Zap className="h-3.5 w-3.5 text-[#D4AF37]" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#16834A]">
+            <Zap className="h-3.5 w-3.5 text-[#16834A]" />
             <span>
               {isUr
                 ? uiLang === 'hi'
@@ -225,10 +225,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           <button
             type="button"
             onClick={() => onCopy(`${prefix}_hook`, pack.twoSecondHook)}
-            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-2.5 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
           >
             {copiedKey === `${prefix}_hook` ? (
-              <Check className="h-3 w-3 text-[#10B981]" />
+              <Check className="h-3 w-3 text-[#16834A]" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -243,7 +243,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
         </div>
         <div
           dir={isUr ? 'rtl' : 'ltr'}
-          className={`rounded-xl border border-[#10B981]/25 bg-[#04140E]/90 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#E2F3EC] ${
+          className={`rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[#111111] ${
             isUr ? 'font-urdu-output text-right text-base leading-relaxed' : ''
           }`}
         >
@@ -254,7 +254,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       {/* 3 Alternative Titles (Individual Copy Button on Each) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#F3D88B]">
+          <span className="text-xs font-bold text-[#16834A]">
             {isUr
               ? uiLang === 'hi'
                 ? '3 वैकल्पिक टाइटल (متبادل ٹائٹلز)'
@@ -266,7 +266,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           <button
             type="button"
             onClick={() => onCopy(`${prefix}_all_titles`, allTitlesText)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#34D399] hover:text-[#F3D88B] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#16834A] hover:text-[#16834A] cursor-pointer"
           >
             {copiedKey === `${prefix}_all_titles` ? (
               <Check className="h-3 w-3" />
@@ -283,19 +283,19 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           </button>
         </div>
 
-        <div className="divide-y divide-[#10B981]/15 rounded-xl border border-[#10B981]/20 bg-[#04140E]">
+        <div className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-[#F5F5F5]">
           {pack.alternativeTitles.map((item, idx) => (
             <div
               key={idx}
               className="flex items-center justify-between gap-3 px-3.5 py-2.5"
             >
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-mono-num text-[#8BB3A2]">
+                <div className="text-[10px] font-mono-num text-[#666666]">
                   ALT 0{idx + 1} · {item.angle} · {item.title.length} chars
                 </div>
                 <p
                   dir={isUr ? 'rtl' : 'ltr'}
-                  className={`mt-0.5 text-xs sm:text-sm font-semibold text-[#F8FAF9] ${
+                  className={`mt-0.5 text-xs sm:text-sm font-semibold text-[#111111] ${
                     isUr ? 'font-urdu-output text-right text-base leading-relaxed' : ''
                   }`}
                 >
@@ -305,10 +305,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
               <button
                 type="button"
                 onClick={() => onCopy(`${prefix}_alt_${idx}`, item.title)}
-                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[#10B981]/25 bg-[#071B14] px-2.5 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] hover:text-[#F3D88B] cursor-pointer"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-2.5 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] hover:text-[#16834A] cursor-pointer"
               >
                 {copiedKey === `${prefix}_alt_${idx}` ? (
-                  <Check className="h-3 w-3 text-[#10B981]" />
+                  <Check className="h-3 w-3 text-[#16834A]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
@@ -328,7 +328,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       {/* SEO Description */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#F3D88B]">
+          <span className="text-xs font-bold text-[#16834A]">
             {isUr
               ? uiLang === 'hi'
                 ? 'मुकम्मल SEO डिस्क्रिप्शन (اردو)'
@@ -340,10 +340,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           <button
             type="button"
             onClick={() => onCopy(`${prefix}_desc`, pack.description)}
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#D4AF37]/40 bg-[#04140E] px-2.5 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#16834A]/35 bg-[#F5F5F5] px-2.5 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
           >
             {copiedKey === `${prefix}_desc` ? (
-              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              <Check className="h-3.5 w-3.5 text-[#16834A]" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}
@@ -360,7 +360,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
         </div>
         <div
           dir={isUr ? 'rtl' : 'ltr'}
-          className={`whitespace-pre-line rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3.5 text-xs sm:text-sm leading-relaxed text-[#E2F3EC] ${
+          className={`whitespace-pre-line rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3.5 text-xs sm:text-sm leading-relaxed text-[#111111] ${
             isUr ? 'font-urdu-output text-right text-base leading-loose' : ''
           }`}
         >
@@ -371,8 +371,8 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       {/* 3–5 Focused Relevant Hashtags */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D88B]">
-            <Hash className="h-3.5 w-3.5 text-[#10B981]" />
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#16834A]">
+            <Hash className="h-3.5 w-3.5 text-[#16834A]" />
             <span>
               {uiLang === 'hi'
                 ? `प्रासंगिक हैशटैग (${pack.hashtags.length} · 3–5 Shorts मानक)`
@@ -382,10 +382,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           <button
             type="button"
             onClick={() => onCopy(`${prefix}_hashtags`, hashtagsString)}
-            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#D4AF37]/40 bg-[#04140E] px-2.5 text-[11px] font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#16834A]/35 bg-[#F5F5F5] px-2.5 text-[11px] font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
           >
             {copiedKey === `${prefix}_hashtags` ? (
-              <Check className="h-3 w-3 text-[#10B981]" />
+              <Check className="h-3 w-3 text-[#16834A]" />
             ) : (
               <Copy className="h-3 w-3" />
             )}
@@ -398,13 +398,13 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
             </span>
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3">
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3">
           {pack.hashtags.map((tag, i) => (
             <button
               key={i}
               type="button"
               onClick={() => onCopy(`${prefix}_ht_${i}`, tag)}
-              className="rounded-md border border-[#10B981]/25 bg-[#071B14] px-2.5 py-1 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+              className="rounded-md border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-2.5 py-1 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
             >
               {tag}
             </button>
@@ -416,8 +416,8 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
       <div className="grid grid-cols-1 gap-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D88B]">
-              <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#16834A]">
+              <TrendingUp className="h-3.5 w-3.5 text-[#16834A]" />
               <span>
                 {isUr
                   ? uiLang === 'hi'
@@ -431,10 +431,10 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
             <button
               type="button"
               onClick={() => onCopy(`${prefix}_keywords`, keywordsString)}
-              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-2.5 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
             >
               {copiedKey === `${prefix}_keywords` ? (
-                <Check className="h-3 w-3 text-[#10B981]" />
+                <Check className="h-3 w-3 text-[#16834A]" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -449,7 +449,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           </div>
           <div
             dir={isUr ? 'rtl' : 'ltr'}
-            className={`rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3 text-xs leading-relaxed text-[#D1FAE5] ${
+            className={`rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3 text-xs leading-relaxed text-[#111111] ${
               isUr ? 'font-urdu-output text-right text-sm leading-loose' : ''
             }`}
           >
@@ -459,24 +459,24 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D88B]">
-              <Tag className="h-3.5 w-3.5 text-[#10B981]" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[#16834A]">
+              <Tag className="h-3.5 w-3.5 text-[#16834A]" />
               <span>
                 {uiLang === 'hi'
                   ? `YouTube टैग्स (${pack.tags.length})`
                   : `YouTube Studio Tags (${pack.tags.length})`}
               </span>
-              <span className="font-mono-num text-[11px] font-normal text-[#8BB3A2]">
+              <span className="font-mono-num text-[11px] font-normal text-[#666666]">
                 {tagsString.length}/500
               </span>
             </div>
             <button
               type="button"
               onClick={() => onCopy(`${prefix}_tags`, tagsString)}
-              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-2.5 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+              className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
             >
               {copiedKey === `${prefix}_tags` ? (
-                <Check className="h-3 w-3 text-[#10B981]" />
+                <Check className="h-3 w-3 text-[#16834A]" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -491,7 +491,7 @@ const BilingualSeoSectionCard: React.FC<BilingualSeoSectionCardProps> = ({
           </div>
           <div
             dir={isUr ? 'rtl' : 'ltr'}
-            className={`rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3 text-xs leading-relaxed text-[#E2F3EC] ${
+            className={`rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3 text-xs leading-relaxed text-[#111111] ${
               isUr ? 'font-urdu-output text-right text-sm leading-loose' : ''
             }`}
           >
@@ -589,12 +589,12 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
   };
 
   return (
-    <section className="rounded-2xl border border-[#D4AF37]/35 bg-[#04140E] p-4 sm:p-6 space-y-5">
+    <section className="rounded-2xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-6 space-y-5">
       {/* Header + Format Toggle + Full Bilingual Copy */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#10B981]/20 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CC0B0]">
-            <span className="font-semibold text-[#F3D88B]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#666666]">
+            <span className="font-semibold text-[#16834A]">
               {uiLang === 'hi'
                 ? 'हिंदी + اردو YouTube SEO जनरेटर'
                 : 'Hindi + Urdu YouTube SEO Generator'}
@@ -610,7 +610,7 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                   : 'Shorts Feed Optimized (9:16)'}
             </span>
           </div>
-          <h4 className="mt-1 font-display text-base sm:text-lg font-bold text-[#F8FAF9]">
+          <h4 className="mt-1 font-display text-base sm:text-lg font-bold text-[#111111]">
             {uiLang === 'hi'
               ? '1. हिंदी SEO व 2. उर्दू SEO — 2-सेकंड हुक, टाइटल, 3 विकल्प, डिस्क्रिप्शन, 3–5 हैशटैग व टैग्स'
               : '1. Hindi SEO & 2. Urdu SEO — 2s Hook, Title, 3 Alternatives, Description, 3–5 Hashtags & Tags'}
@@ -619,14 +619,14 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Shorts vs Long SEO Switch */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[#10B981]/25 bg-[#071B14] p-1">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-1">
             <button
               type="button"
               onClick={() => onChangeSeoFormat('shorts')}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 seoFormat === 'shorts'
-                  ? 'bg-[#059669] text-white'
-                  : 'text-[#9CC0B0] hover:text-white'
+                  ? 'bg-[#16834A] text-white'
+                  : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
               <Smartphone className="h-3.5 w-3.5" />
@@ -637,8 +637,8 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
               onClick={() => onChangeSeoFormat('long')}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 seoFormat === 'long'
-                  ? 'bg-[#059669] text-white'
-                  : 'text-[#9CC0B0] hover:text-white'
+                  ? 'bg-[#16834A] text-white'
+                  : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
               <Monitor className="h-3.5 w-3.5" />
@@ -650,7 +650,7 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
             <button
               type="button"
               onClick={() => handleCopy('all_seo', buildCompleteCopyText())}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-extrabold text-[#04140E] hover:bg-[#E8CC75] whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#D62828] px-4 text-xs font-extrabold text-white hover:bg-[#B91C1C] whitespace-nowrap cursor-pointer"
             >
               {copiedKey === 'all_seo' ? (
                 <Check className="h-3.5 w-3.5" />
@@ -672,9 +672,9 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
       </div>
 
       {/* Bilingual View Filter Bar + Regenerate */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#10B981]/20 bg-[#071B14] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-[#F3D88B] whitespace-nowrap">
+          <span className="text-xs font-semibold text-[#16834A] whitespace-nowrap">
             {uiLang === 'hi' ? 'भाषा व्यू:' : 'Display:'}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -696,8 +696,8 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                   onClick={() => setViewFilter(opt.id)}
                   className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
-                      : 'border-[#10B981]/20 bg-[#04140E] text-[#9CC0B0] hover:text-white'
+                      ? 'border-[#16834A] bg-[#ECFDF3] text-[#16834A]'
+                      : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#666666] hover:text-[#111111]'
                   }`}
                 >
                   {opt.label}
@@ -711,12 +711,12 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
           type="button"
           onClick={() => onRegenerateSeo(seoLang)}
           disabled={loading}
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 text-xs font-semibold text-[#111111] hover:border-[#16834A] disabled:opacity-50 whitespace-nowrap cursor-pointer"
         >
           {loading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F3D88B]" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#16834A]" />
           ) : (
-            <RefreshCw className="h-3.5 w-3.5 text-[#34D399]" />
+            <RefreshCw className="h-3.5 w-3.5 text-[#16834A]" />
           )}
           <span>{uiLang === 'hi' ? 'SEO रीजनरेट करें' : 'Regenerate SEO'}</span>
         </button>
@@ -724,8 +724,8 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
 
       {/* Loading State */}
       {loading && (
-        <div className="flex items-center gap-3 rounded-xl border border-[#D4AF37]/25 bg-[#071B14] p-5 text-xs text-[#F3D88B]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#10B981]" />
+        <div className="flex items-center gap-3 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 text-xs text-[#16834A]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#16834A]" />
           <span>
             {uiLang === 'hi'
               ? 'आपके वीडियो विषय के लिए हिंदी और उर्दू दोनों में स्मार्ट YouTube SEO तैयार हो रहा है...'
@@ -736,16 +736,16 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
 
       {/* Error State */}
       {error && !loading && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-xs text-rose-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D62828]" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Demo Mode Notice */}
       {seoData?.demoMode && seoData.demoNotice && !loading && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#D4AF37]/30 bg-[#071B14] px-4 py-3 text-xs text-[#F3D88B]">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-4 py-3 text-xs text-[#16834A]">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#16834A]" />
           <span>{seoData.demoNotice}</span>
         </div>
       )}
@@ -755,26 +755,26 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
         <div className="space-y-6">
           {/* 3. Shorts Feed & Search Optimization Summary Banner */}
           {shortsOpt && (
-            <div className="rounded-2xl border border-[#10B981]/30 bg-[#071B14] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#10B981]/15 pb-3">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
                 <div className="flex items-center gap-2">
-                  <Flame className="h-4 w-4 text-[#D4AF37]" />
-                  <h5 className="text-xs sm:text-sm font-bold text-[#F3D88B]">
+                  <Flame className="h-4 w-4 text-[#16834A]" />
+                  <h5 className="text-xs sm:text-sm font-bold text-[#16834A]">
                     {uiLang === 'hi'
                       ? 'शॉर्ट्स फ़ीड और सर्च ऑप्टिमाइज़ेशन (Shorts Feed Optimization)'
                       : 'Shorts Feed & Search Optimization'}
                   </h5>
                 </div>
-                <span className="rounded-md border border-[#10B981]/30 bg-[#04140E] px-2.5 py-1 text-[11px] font-semibold text-[#34D399]">
+                <span className="rounded-md border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 py-1 text-[11px] font-semibold text-[#16834A]">
                   {shortsOpt.detectedCategory}
                 </span>
               </div>
 
               {/* 2-Second Opening Hooks Side-by-Side */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3.5 space-y-2">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[#F3D88B]">
+                    <span className="text-[11px] font-bold text-[#16834A]">
                       {uiLang === 'hi'
                         ? 'पहले 2 सेकंड का हुक (हिंदी)'
                         : 'First 2-Second Hook (Hindi)'}
@@ -782,24 +782,24 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopy('opt_hook_hi', shortsOpt.openingHookHi)}
-                      className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#10B981]/25 bg-[#071B14] px-2 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-2 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
                     >
                       {copiedKey === 'opt_hook_hi' ? (
-                        <Check className="h-3 w-3 text-[#10B981]" />
+                        <Check className="h-3 w-3 text-[#16834A]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
                       <span>{copiedKey === 'opt_hook_hi' ? 'Copied' : uiLang === 'hi' ? 'कॉपी' : 'Copy'}</span>
                     </button>
                   </div>
-                  <p className="text-xs sm:text-sm font-semibold text-[#F8FAF9]">
+                  <p className="text-xs sm:text-sm font-semibold text-[#111111]">
                     {shortsOpt.openingHookHi}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3.5 space-y-2">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[#F3D88B]">
+                    <span className="text-[11px] font-bold text-[#16834A]">
                       {uiLang === 'hi'
                         ? 'पहले 2 सेकंड का हुक (اردو)'
                         : 'First 2-Second Hook (Urdu)'}
@@ -807,10 +807,10 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopy('opt_hook_ur', shortsOpt.openingHookUr)}
-                      className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#10B981]/25 bg-[#071B14] px-2 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                      className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-2 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
                     >
                       {copiedKey === 'opt_hook_ur' ? (
-                        <Check className="h-3 w-3 text-[#10B981]" />
+                        <Check className="h-3 w-3 text-[#16834A]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
@@ -819,7 +819,7 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                   </div>
                   <p
                     dir="rtl"
-                    className="font-urdu-output text-right text-sm sm:text-base font-semibold leading-relaxed text-[#F8FAF9]"
+                    className="font-urdu-output text-right text-sm sm:text-base font-semibold leading-relaxed text-[#111111]"
                   >
                     {shortsOpt.openingHookUr}
                   </p>
@@ -831,7 +831,7 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                 {shortsOpt.matchedTrendingKeywords.length > 0 && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-[#34D399]">
+                      <span className="text-[11px] font-bold text-[#16834A]">
                         {uiLang === 'hi'
                           ? 'विषय से मेल खाते ट्रेंडिंग कीवर्ड्स'
                           : 'Topic-Matched Trending Keywords'}
@@ -844,17 +844,17 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                             shortsOpt.matchedTrendingKeywords.join(', ')
                           )
                         }
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F3D88B] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#16834A] hover:underline cursor-pointer"
                       >
                         {copiedKey === 'opt_trending' ? (
-                          <Check className="h-3 w-3 text-[#10B981]" />
+                          <Check className="h-3 w-3 text-[#16834A]" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
                         <span>{copiedKey === 'opt_trending' ? 'Copied' : uiLang === 'hi' ? 'कॉपी' : 'Copy'}</span>
                       </button>
                     </div>
-                    <div className="rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3 text-xs leading-relaxed text-[#E2F3EC]">
+                    <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3 text-xs leading-relaxed text-[#111111]">
                       {shortsOpt.matchedTrendingKeywords.join(' · ')}
                     </div>
                   </div>
@@ -862,15 +862,15 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
 
                 {shortsOpt.discoverabilityTips.length > 0 && (
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-[#F3D88B]">
+                    <span className="text-[11px] font-bold text-[#16834A]">
                       {uiLang === 'hi'
                         ? 'सही दर्शकों तक पहुँचने के सुझाव'
                         : 'Audience & Search Discoverability Tips'}
                     </span>
-                    <ul className="space-y-1.5 rounded-xl border border-[#10B981]/20 bg-[#04140E] p-3 text-xs text-[#D1FAE5]">
+                    <ul className="space-y-1.5 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3 text-xs text-[#111111]">
                       {shortsOpt.discoverabilityTips.map((tip, i) => (
                         <li key={i} className="flex items-start gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D4AF37]" />
+                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D62828]" />
                           <span>{tip}</span>
                         </li>
                       ))}
@@ -911,17 +911,17 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
             </div>
           ) : (
             /* Graceful Legacy Fallback */
-            <div className="space-y-4 rounded-xl border border-[#10B981]/20 bg-[#071B14] p-4">
+            <div className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-4">
               {activeBundle.titles.map((t, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-3 border-b border-[#10B981]/15 pb-2.5 last:border-b-0 last:pb-0"
+                  className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2.5 last:border-b-0 last:pb-0"
                 >
-                  <p className="text-sm font-semibold text-[#F8FAF9]">{t.title}</p>
+                  <p className="text-sm font-semibold text-[#111111]">{t.title}</p>
                   <button
                     type="button"
                     onClick={() => handleCopy(`legacy_t_${idx}`, t.title)}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#10B981]/25 bg-[#04140E] px-2.5 text-xs text-[#D1FAE5] cursor-pointer"
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 text-xs text-[#111111] cursor-pointer"
                   >
                     <Copy className="h-3 w-3" />
                     <span>{copiedKey === `legacy_t_${idx}` ? 'Copied' : 'Copy'}</span>
@@ -934,8 +934,8 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
           {/* Thumbnail Text Ideas (Preserved Existing Feature) */}
           {activeBundle.thumbnailTexts.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D88B]">
-                <TypeIcon className="h-4 w-4 text-[#10B981]" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#16834A]">
+                <TypeIcon className="h-4 w-4 text-[#16834A]" />
                 <span>
                   {uiLang === 'hi'
                     ? 'थंबनेल / कवर टेक्स्ट सुझाव'
@@ -946,18 +946,18 @@ export const AutoVideoSeoPanel: React.FC<AutoVideoSeoPanelProps> = ({
                 {activeBundle.thumbnailTexts.map((txt, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#10B981]/20 bg-[#071B14] px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-3.5 py-2.5"
                   >
-                    <span className="text-xs sm:text-sm font-bold text-[#F9E4A6]">
+                    <span className="text-xs sm:text-sm font-bold text-[#111111]">
                       {txt}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCopy(`thumb_${idx}`, txt)}
-                      className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md border border-[#10B981]/25 bg-[#04140E] px-2 text-[11px] font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                      className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md border border-[#E5E7EB] bg-[#F5F5F5] px-2 text-[11px] font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
                     >
                       {copiedKey === `thumb_${idx}` ? (
-                        <Check className="h-3 w-3 text-[#10B981]" />
+                        <Check className="h-3 w-3 text-[#16834A]" />
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}

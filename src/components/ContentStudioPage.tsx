@@ -160,15 +160,15 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-[#D4AF37]">
+        <p className="text-xs font-semibold tracking-wider text-[#16834A]">
           {uiLang === 'hi'
             ? 'पेज 3 · स्क्रिप्ट, इस्लामी इतिहास, सीन प्रॉम्प्ट्स व थंबनेल'
             : 'PAGE 3 · SCRIPTS, ISLAMIC HISTORY, SCENES & HD THUMBNAILS'}
         </p>
-        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
+        <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-[#111111]">
           {STUDIO_COPY.navFull.content[uiLang]}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-[#A1A1AA]">
+        <p className="mt-1.5 max-w-2xl text-sm text-[#666666]">
           {uiLang === 'hi'
             ? 'AI वीडियो स्क्रिप्ट, प्रामाणिक इस्लामी कहानियाँ, शॉर्ट्स व सीन प्रॉम्प्ट्स, एडिटिंग टिप्स और मुफ़्त HD थंबनेल इमेज तैयार करें।'
             : 'Create production scripts, authentic Islamic stories & history ideas, B-roll scene prompts, editing checklists, and downloadable HD thumbnails.'}
@@ -187,8 +187,8 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
               onClick={() => setMode(m.id)}
               className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
-                  ? 'border-[#E11D48] bg-[#E11D48] text-white'
-                  : 'border-white/10 bg-[#121216] text-[#D4D4D8] hover:border-white/25 hover:text-white'
+                  ? 'border-[#D62828] bg-[#D62828] text-white'
+                  : 'border-[#E5E7EB] bg-[#FFFFFF] shadow-xs text-[#333333] hover:border-[#E5E7EB] hover:text-[#111111]'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -201,22 +201,22 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       {/* Generator Form */}
       <form
         onSubmit={handleGenerate}
-        className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6 space-y-5"
+        className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-6 space-y-5"
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {/* Format */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#D4D4D8]">
+            <label className="mb-2 block text-xs font-semibold text-[#333333]">
               {uiLang === 'hi' ? 'फ़ॉर्मेट' : 'Format'}
             </label>
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#09090B] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1">
               <button
                 type="button"
                 onClick={() => setFormat('shorts')}
                 className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   format === 'shorts'
-                    ? 'bg-[#E11D48] text-white'
-                    : 'text-[#A1A1AA] hover:text-white'
+                    ? 'bg-[#D62828] text-white'
+                    : 'text-[#666666] hover:text-[#111111]'
                 }`}
               >
                 <PlaySquare className="h-3.5 w-3.5" />
@@ -227,8 +227,8 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                 onClick={() => setFormat('long')}
                 className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   format === 'long'
-                    ? 'bg-[#E11D48] text-white'
-                    : 'text-[#A1A1AA] hover:text-white'
+                    ? 'bg-[#D62828] text-white'
+                    : 'text-[#666666] hover:text-[#111111]'
                 }`}
               >
                 <Film className="h-3.5 w-3.5" />
@@ -239,10 +239,10 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
 
           {/* Language */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#D4D4D8]">
+            <label className="mb-2 block text-xs font-semibold text-[#333333]">
               {uiLang === 'hi' ? 'भाषा' : 'Output Language'}
             </label>
-            <div className="grid grid-cols-4 gap-1 rounded-xl border border-white/10 bg-[#09090B] p-1">
+            <div className="grid grid-cols-4 gap-1 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1">
               {(
                 [
                   { id: 'hi', label: 'हिंदी' },
@@ -257,8 +257,8 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                   onClick={() => setOutputLang(item.id)}
                   className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
                     outputLang === item.id
-                      ? 'bg-[#D4AF37] text-[#09090B]'
-                      : 'text-[#A1A1AA] hover:text-white'
+                      ? 'bg-[#D62828] text-white'
+                      : 'text-[#666666] hover:text-[#111111]'
                   }`}
                 >
                   {item.label}
@@ -271,7 +271,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
           <div>
             <label
               htmlFor="content-tone"
-              className="mb-2 block text-xs font-semibold text-[#D4D4D8]"
+              className="mb-2 block text-xs font-semibold text-[#333333]"
             >
               {uiLang === 'hi' ? 'स्टाइल / टोन' : 'Storytelling Tone'}
             </label>
@@ -279,7 +279,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
               id="content-tone"
               value={tone}
               onChange={(e) => setTone(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-white/15 bg-[#09090B] px-3 text-xs text-white focus:border-[#E11D48] focus:outline-none"
+              className="w-full min-h-[44px] rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] px-3 text-xs text-[#111111] focus:border-[#D62828] focus:outline-none"
             >
               <option value="Documentary & High-Retention">Documentary & High-Retention</option>
               <option value="Respectful Scholarly Islamic">Respectful Scholarly Islamic</option>
@@ -292,7 +292,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
         <div>
           <label
             htmlFor="content-topic"
-            className="mb-2 block text-xs font-semibold text-[#D4D4D8]"
+            className="mb-2 block text-xs font-semibold text-[#333333]"
           >
             {mode === 'islamic_story' || mode === 'islamic_ideas'
               ? uiLang === 'hi'
@@ -316,7 +316,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                   ? 'अपना वीडियो विषय लिखें—AI स्क्रिप्ट, सीन प्रॉम्प्ट्स, थंबनेल टेक्स्ट और एडिटिंग टिप्स सब तैयार करेगा'
                   : 'Describe your video topic to generate script, scene prompts, thumbnail text hooks & editing tips'
             }
-            className="w-full rounded-xl border border-white/15 bg-[#09090B] p-3.5 text-sm text-white placeholder-[#71717A] focus:border-[#E11D48] focus:outline-none"
+            className="w-full rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-3.5 text-sm text-[#111111] placeholder-[#888888] focus:border-[#D62828] focus:outline-none"
           />
         </div>
 
@@ -331,7 +331,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                 key={sample}
                 type="button"
                 onClick={() => setTopic(sample)}
-                className="min-h-[34px] rounded-lg border border-white/10 bg-[#09090B] px-3 text-xs text-[#A1A1AA] hover:border-white/25 hover:text-white cursor-pointer"
+                className="min-h-[34px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 text-xs text-[#666666] hover:border-[#E5E7EB] hover:text-[#111111] cursor-pointer"
               >
                 {sample}
               </button>
@@ -341,7 +341,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#E11D48] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#F43F5E] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#D62828] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -361,9 +361,9 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-[#E11D48]/40 bg-[#250D14] p-4 text-sm text-[#FECDD3]"
+          className="flex items-start gap-3 rounded-xl border border-[#D62828] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#F43F5E]" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D62828]" />
           <span>{error}</span>
         </div>
       )}
@@ -371,12 +371,12 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       {/* Loading */}
       {loading && (
         <div className="space-y-4">
-          <div className="h-56 animate-pulse rounded-2xl border border-white/10 bg-[#121216] p-6">
-            <div className="h-5 w-1/2 rounded bg-white/10" />
+          <div className="h-56 animate-pulse rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-6">
+            <div className="h-5 w-1/2 rounded bg-[#F5F5F5]" />
             <div className="mt-4 space-y-3">
-              <div className="h-3 w-full rounded bg-white/5" />
-              <div className="h-3 w-11/12 rounded bg-white/5" />
-              <div className="h-3 w-4/5 rounded bg-white/5" />
+              <div className="h-3 w-full rounded bg-[#F5F5F5]" />
+              <div className="h-3 w-11/12 rounded bg-[#F5F5F5]" />
+              <div className="h-3 w-4/5 rounded bg-[#F5F5F5]" />
             </div>
           </div>
         </div>
@@ -386,16 +386,16 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       {!loading && result && (
         <div className="space-y-6">
           {result.demoMode && result.demoNotice && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/35 bg-[#17140D] p-4 text-xs leading-relaxed text-[#E8CC75]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+            <div className="flex items-start gap-3 rounded-xl border border-[#E5E7EB] bg-[#FFFBEB] p-4 text-xs leading-relaxed text-[#16834A]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#16834A]" />
               <span>{result.demoNotice}</span>
             </div>
           )}
 
           {/* Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121216] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-5 py-4">
             <h2
-              className={`font-display text-base font-bold text-white ${
+              className={`font-display text-base font-bold text-[#111111] ${
                 isUrduOutput ? 'font-urdu-output' : ''
               }`}
             >
@@ -407,8 +407,8 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                 onClick={handleSave}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold cursor-pointer ${
                   savedFlag
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                    : 'border-[#D4AF37]/40 bg-[#1A1710] text-[#E8CC75]'
+                    ? 'border-[#16834A]/40 bg-[#ECFDF3] text-[#16834A]'
+                    : 'border-[#16834A]/35 bg-[#FFFBEB] text-[#16834A]'
                 }`}
               >
                 {savedFlag ? (
@@ -426,10 +426,10 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
               <button
                 type="button"
                 onClick={() => handleCopy('all-content', buildFullExport(result))}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3.5 text-xs font-medium text-white hover:border-white/30 cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-xs font-medium text-[#111111] hover:border-[#E5E7EB] cursor-pointer"
               >
                 {copiedKey === 'all-content' ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-[#16834A]" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -444,7 +444,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                 href={getWhatsAppShareUrl(buildFullExport(result))}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3.5 text-xs font-medium text-white hover:border-white/30"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-xs font-medium text-[#111111] hover:border-[#E5E7EB]"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>WhatsApp</span>
@@ -454,7 +454,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
 
           {/* Source Authenticity Note (Islamic Mode) */}
           {result.sourceNote && result.sourceNote.trim().length > 0 && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#D4AF37]/30 bg-[#17140D] p-4 text-xs text-[#E8CC75]">
+            <div className="flex items-start gap-3 rounded-xl border border-[#E5E7EB] bg-[#FFFBEB] p-4 text-xs text-[#16834A]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <p className={isUrduOutput ? 'font-urdu-output flex-1 text-sm' : 'leading-relaxed'}>
                 {result.sourceNote}
@@ -463,18 +463,18 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
           )}
 
           {/* Opening Hook */}
-          <section className="rounded-2xl border border-[#E11D48]/30 bg-[#121216] p-5">
+          <section className="rounded-2xl border border-[#D62828] bg-[#FFFFFF] shadow-xs p-5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#F43F5E]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#D62828]">
                 {uiLang === 'hi' ? '0–5 सेकंड ओपनिंग हुक' : '0–5 Second Opening Hook'}
               </span>
               <button
                 type="button"
                 onClick={() => handleCopy('hook', result.hook)}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-white/10 px-2.5 text-xs text-[#D4D4D8] hover:text-white cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#E5E7EB] px-2.5 text-xs text-[#333333] hover:text-[#111111] cursor-pointer"
               >
                 {copiedKey === 'hook' ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-[#16834A]" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -482,7 +482,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
               </button>
             </div>
             <p
-              className={`mt-2.5 text-sm sm:text-base font-medium text-white ${
+              className={`mt-2.5 text-sm sm:text-base font-medium text-[#111111] ${
                 isUrduOutput ? 'font-urdu-output' : 'leading-relaxed'
               }`}
             >
@@ -491,18 +491,18 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
           </section>
 
           {/* Main Script / Story / Ideas */}
-          <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+          <section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-6">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 className="font-display text-base font-bold text-white">
+              <h3 className="font-display text-base font-bold text-[#111111]">
                 {uiLang === 'hi' ? 'पूर्ण स्क्रिप्ट व विवरण' : 'Script & Production Breakdown'}
               </h3>
               <button
                 type="button"
                 onClick={() => handleCopy('main', result.mainContent)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs text-white hover:border-[#E11D48] cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 text-xs text-[#111111] hover:border-[#D62828] cursor-pointer"
               >
                 {copiedKey === 'main' ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-[#16834A]" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -514,7 +514,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
               </button>
             </div>
             <div
-              className={`whitespace-pre-line rounded-xl border border-white/10 bg-[#09090B] p-4 sm:p-5 text-sm leading-relaxed text-[#E4E4E7] ${
+              className={`whitespace-pre-line rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5 text-sm leading-relaxed text-[#111111] ${
                 isUrduOutput ? 'font-urdu-output' : ''
               }`}
             >
@@ -524,11 +524,11 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
 
           {/* Video Scene Prompts Table */}
           {result.scenePrompts.length > 0 && (
-            <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+            <section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Clapperboard className="h-4 w-4 text-[#D4AF37]" />
-                  <h3 className="font-display text-base font-bold text-white">
+                  <Clapperboard className="h-4 w-4 text-[#16834A]" />
+                  <h3 className="font-display text-base font-bold text-[#111111]">
                     {uiLang === 'hi'
                       ? 'शॉर्ट्स व वीडियो सीन प्रॉम्प्ट्स'
                       : 'Shorts & Video Scene Prompts'}
@@ -547,10 +547,10 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                         .join('\n')
                     )
                   }
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#09090B] px-3 text-xs text-white hover:border-[#E11D48] cursor-pointer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 text-xs text-[#111111] hover:border-[#D62828] cursor-pointer"
                 >
                   {copiedKey === 'scenes' ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    <Check className="h-3.5 w-3.5 text-[#16834A]" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -562,18 +562,18 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
                 {result.scenePrompts.map((scene, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-white/10 bg-[#09090B] p-4"
+                    className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
-                      <span className="font-semibold text-[#E11D48]">
+                      <span className="font-semibold text-[#D62828]">
                         {scene.timestamp}
                       </span>
-                      <span className="text-[#D4AF37]">{scene.cameraCue}</span>
+                      <span className="text-[#16834A]">{scene.cameraCue}</span>
                     </div>
-                    <p className="mt-2 text-sm text-white leading-relaxed">
+                    <p className="mt-2 text-sm text-[#111111] leading-relaxed">
                       {scene.visualPrompt}
                     </p>
-                    <p className="mt-1.5 text-xs text-[#A1A1AA]">
+                    <p className="mt-1.5 text-xs text-[#666666]">
                       Audio / SFX: {scene.audioCue}
                     </p>
                   </div>
@@ -584,17 +584,17 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
 
           {/* Editing Tips */}
           {result.editingTips.length > 0 && (
-            <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+            <section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-6">
               <div className="mb-3 flex items-center gap-2">
-                <Scissors className="h-4 w-4 text-[#E11D48]" />
-                <h3 className="font-display text-base font-bold text-white">
+                <Scissors className="h-4 w-4 text-[#D62828]" />
+                <h3 className="font-display text-base font-bold text-[#111111]">
                   {uiLang === 'hi' ? 'वीडियो एडिटिंग टिप्स' : 'Video Editing & Retention Tips'}
                 </h3>
               </div>
-              <ul className="space-y-2.5 text-sm text-[#D4D4D8]">
+              <ul className="space-y-2.5 text-sm text-[#333333]">
                 {result.editingTips.map((tip, i) => (
                   <li key={i} className="flex items-start gap-2.5">
-                    <span className="font-mono-num text-xs font-semibold text-[#D4AF37]">
+                    <span className="font-mono-num text-xs font-semibold text-[#16834A]">
                       0{i + 1}.
                     </span>
                     <span className={isUrduOutput ? 'font-urdu-output flex-1' : ''}>
@@ -609,7 +609,7 @@ export const ContentStudioPage: React.FC<ContentStudioPageProps> = ({
       )}
 
       {/* Always-Available Free HD Thumbnail Image Generator */}
-      <section className="rounded-2xl border border-white/10 bg-[#121216] p-5 sm:p-6">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-6">
         <ThumbnailCanvasGenerator
           uiLang={uiLang}
           format={format}

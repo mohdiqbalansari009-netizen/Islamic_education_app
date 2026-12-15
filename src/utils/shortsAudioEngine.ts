@@ -1,17 +1,58 @@
-import { AnimatedMusicMood, AnimatedShortStory } from '../types';
-import { getStoryDurationSec } from './shortsCanvasRenderer';
+import { AnimatedMusicMood, AnimatedShortStory, SceneVoiceoverTrack } from '../types';
+import {
+  clampVoiceSpeed,
+  getStoryTimeline,
+  VOICEOVER_LEAD_IN_SEC,
+  VoiceoverPlaybackOptions,
+} from './shortsCanvasRenderer';
 
 const MAX_SOFT_MUSIC_GAIN = 0.34;
+const VOICE_DUCK_MUSIC_MULTIPLIER = 0.22;
 
-function clampVolume(volume: number): number {
-  if (!Number.isFinite(volume)) return 0.45;
+export interface VoiceoverMixOptions extends VoiceoverPlaybackOptions {
+  volume?: number;
+}
+
+function clampVolume(volume: number, fallback = 0.45): number {
+  if (!Number.isFinite(volume)) return fallback;
   return Math.max(0, Math.min(1, volume));
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function decodeVoiceoverTracksForContext(
+  ctx: BaseAudioContext,
+  tracks: Record<number, SceneVoiceoverTrack>
+): Promise<Map<number, AudioBuffer>> {
+  const decoded = new Map<number, AudioBuffer>();
+  const entries = Object.entries(tracks);
+  await Promise.all(
+    entries.map(async ([key, track]) => {
+      if (!track?.audioBase64) return;
+      try {
+        const rawBuf = base64ToArrayBuffer(track.audioBase64);
+        const audioBuf = await ctx.decodeAudioData(rawBuf);
+        decoded.set(Number(key), audioBuf);
+      } catch (err) {
+        console.warn(`Failed to decode voiceover WAV for scene ${key}:`, err);
+      }
+    })
+  );
+  return decoded;
 }
 
 /**
  * Schedules soft, peaceful, copyright-free procedural instrumental background music
  * onto any BaseAudioContext (works identically for live AudioContext AND OfflineAudioContext
- * MP4 export across 20s to 180s). ZERO spoken voiceover or speech synthesis.
+ * MP4 export across 20s to 180s).
  */
 function scheduleSoftBackgroundMusic(
   ctx: BaseAudioContext,
@@ -29,7 +70,6 @@ function scheduleSoftBackgroundMusic(
   envelope.gain.exponentialRampToValueAtTime(0.0001, endTime);
   envelope.connect(destination);
 
-  // Warm, mellow harmonic drone pad (filtered softly so it never feels harsh)
   const padFreqs =
     mood === 'desert_oud'
       ? [146.83, 220.0, 293.66]
@@ -54,7 +94,6 @@ function scheduleSoftBackgroundMusic(
     osc.stop(endTime + 0.05);
   }
 
-  // Gentle contemplative melodic notes
   const scale =
     mood === 'desert_oud'
       ? [293.66, 311.13, 369.99, 392.0, 440.0, 392.0, 369.99, 293.66]
@@ -93,7 +132,6 @@ function scheduleSoftBackgroundMusic(
     osc.stop(when + 1.45);
   }
 
-  // Soft warm daf-style heartbeat pulse only for epic_percussion mood
   if (mood === 'epic_percussion') {
     const beatSec = 1.2;
     const firstBeat = Math.floor(startOffsetSec / beatSec);
@@ -118,16 +156,62 @@ function scheduleSoftBackgroundMusic(
   }
 }
 
+function scheduleVoiceoverTracks(params: {
+  ctx: BaseAudioContext;
+  destination: AudioNode;
+  story: AnimatedShortStory;
+  voiceover: VoiceoverMixOptions;
+  decodedBuffers: Map<number, AudioBuffer>;
+  startOffsetSec: number;
+  baseTime: number;
+}) {
+  const { ctx, destination, story, voiceover, decodedBuffers, startOffsetSec, baseTime } = params;
+  const speed = clampVoiceSpeed(voiceover.speed);
+  const { slices } = getStoryTimeline(story, voiceover);
+
+  for (const slice of slices) {
+    const audioBuf = decodedBuffers.get(slice.sceneNumber);
+    if (!audioBuf) continue;
+
+    const voiceStartAbs = slice.startSec + VOICEOVER_LEAD_IN_SEC;
+    const scaledDuration = audioBuf.duration / speed;
+    const voiceEndAbs = voiceStartAbs + scaledDuration;
+
+    if (voiceEndAbs <= startOffsetSec + 0.02) continue;
+
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.playbackRate.setValueAtTime(speed, baseTime);
+    src.connect(destination);
+
+    if (voiceStartAbs >= startOffsetSec) {
+      const when = baseTime + (voiceStartAbs - startOffsetSec);
+      src.start(when, 0);
+    } else {
+      const elapsedScaled = startOffsetSec - voiceStartAbs;
+      const bufferOffset = Math.min(audioBuf.duration - 0.02, elapsedScaled * speed);
+      if (bufferOffset >= 0 && bufferOffset < audioBuf.duration - 0.02) {
+        src.start(baseTime, bufferOffset);
+      }
+    }
+  }
+}
+
 /**
- * Live background-music-only audio controller with smooth real-time volume control.
- * ZERO voiceover, ZERO narration, ZERO speech synthesis.
+ * Live audio controller supporting BOTH:
+ * - Soft background-music-only mode (when Voiceover is OFF)
+ * - Synchronized AI Voiceover + auto-ducked soft background music (when Voiceover is ON)
  */
 export class LiveShortsAudioController {
   private ctx: AudioContext | null = null;
-  private volumeGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private voiceGain: GainNode | null = null;
+  private sessionId = 0;
 
   stop() {
-    this.volumeGain = null;
+    this.sessionId += 1;
+    this.musicGain = null;
+    this.voiceGain = null;
     if (this.ctx) {
       const old = this.ctx;
       this.ctx = null;
@@ -135,13 +219,24 @@ export class LiveShortsAudioController {
     }
   }
 
-  /**
-   * Adjusts live background music volume smoothly in real time (0.0 to 1.0).
-   */
-  setVolume(musicEnabled: boolean, volume: number) {
-    if (!this.ctx || !this.volumeGain || this.ctx.state === 'closed') return;
-    const target = musicEnabled ? clampVolume(volume) * MAX_SOFT_MUSIC_GAIN : 0.0001;
-    this.volumeGain.gain.setTargetAtTime(Math.max(0.0001, target), this.ctx.currentTime, 0.05);
+  setVolume(
+    musicEnabled: boolean,
+    musicVolume: number,
+    voiceEnabled = false,
+    voiceVolume = 0.92
+  ) {
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    const duck = voiceEnabled ? VOICE_DUCK_MUSIC_MULTIPLIER : 1.0;
+    if (this.musicGain) {
+      const targetMusic = musicEnabled
+        ? clampVolume(musicVolume, 0.45) * MAX_SOFT_MUSIC_GAIN * duck
+        : 0.0001;
+      this.musicGain.gain.setTargetAtTime(Math.max(0.0001, targetMusic), this.ctx.currentTime, 0.05);
+    }
+    if (this.voiceGain) {
+      const targetVoice = voiceEnabled ? clampVolume(voiceVolume, 0.92) : 0.0001;
+      this.voiceGain.gain.setTargetAtTime(Math.max(0.0001, targetVoice), this.ctx.currentTime, 0.04);
+    }
   }
 
   startFrom(params: {
@@ -149,12 +244,17 @@ export class LiveShortsAudioController {
     startTimeSec: number;
     musicEnabled: boolean;
     musicVolume: number;
+    voiceover?: VoiceoverMixOptions;
   }) {
     this.stop();
+    const mySession = this.sessionId;
 
-    const { story, startTimeSec, musicEnabled, musicVolume } = params;
-    const totalDuration = getStoryDurationSec(story);
-    const remaining = Math.max(0.05, totalDuration - startTimeSec);
+    const { story, startTimeSec, musicEnabled, musicVolume, voiceover } = params;
+    const hasVoiceTracks = Boolean(
+      voiceover?.enabled && voiceover.tracks && Object.keys(voiceover.tracks).length > 0
+    );
+    const { totalDurationSec } = getStoryTimeline(story, voiceover);
+    const remaining = Math.max(0.05, totalDurationSec - startTimeSec);
 
     const AudioCtx =
       window.AudioContext ||
@@ -165,49 +265,112 @@ export class LiveShortsAudioController {
     const ctx = new AudioCtx();
     this.ctx = ctx;
 
-    const volGain = ctx.createGain();
-    const initialGain = musicEnabled
-      ? Math.max(0.0001, clampVolume(musicVolume) * MAX_SOFT_MUSIC_GAIN)
+    const duck = hasVoiceTracks ? VOICE_DUCK_MUSIC_MULTIPLIER : 1.0;
+    const mGain = ctx.createGain();
+    const initialMusicGain = musicEnabled
+      ? Math.max(0.0001, clampVolume(musicVolume, 0.45) * MAX_SOFT_MUSIC_GAIN * duck)
       : 0.0001;
-    volGain.gain.setValueAtTime(initialGain, ctx.currentTime);
-    volGain.connect(ctx.destination);
-    this.volumeGain = volGain;
+    mGain.gain.setValueAtTime(initialMusicGain, ctx.currentTime);
+    mGain.connect(ctx.destination);
+    this.musicGain = mGain;
 
-    const now = ctx.currentTime + 0.04;
-    scheduleSoftBackgroundMusic(ctx, volGain, story.musicMood, startTimeSec, remaining, now);
+    const vGain = ctx.createGain();
+    const initialVoiceGain = hasVoiceTracks
+      ? Math.max(0.0001, clampVolume(voiceover?.volume ?? 0.92, 0.92))
+      : 0.0001;
+    vGain.gain.setValueAtTime(initialVoiceGain, ctx.currentTime);
+    vGain.connect(ctx.destination);
+    this.voiceGain = vGain;
+
+    const startWall = ctx.currentTime + 0.04;
+    scheduleSoftBackgroundMusic(ctx, mGain, story.musicMood, startTimeSec, remaining, startWall);
+
+    if (hasVoiceTracks && voiceover?.tracks) {
+      const decodeStartedAt = performance.now();
+      decodeVoiceoverTracksForContext(ctx, voiceover.tracks)
+        .then((decodedBuffers) => {
+          if (this.sessionId !== mySession || !this.ctx || this.ctx.state === 'closed') return;
+          const elapsedDuringDecode = (performance.now() - decodeStartedAt) / 1000;
+          scheduleVoiceoverTracks({
+            ctx,
+            destination: vGain,
+            story,
+            voiceover,
+            decodedBuffers,
+            startOffsetSec: startTimeSec + elapsedDuringDecode,
+            baseTime: ctx.currentTime + 0.02,
+          });
+        })
+        .catch(() => {
+          // Non-fatal: music continues playing cleanly
+        });
+    }
   }
 }
 
 /**
- * Renders the stereo background-music-only mixdown for MP4 AAC muxing
- * at the user's selected music volume (ZERO voiceover!).
+ * Renders the stereo audio mixdown for MP4 muxing:
+ * - Voiceover OFF: soft background music only (existing behavior).
+ * - Voiceover ON: real Gemini AI voiceover synchronized to every scene + gently ducked background music.
  */
 export async function renderOfflineShortsAudioMix(params: {
   story: AnimatedShortStory;
   musicEnabled: boolean;
   musicVolume: number;
+  voiceover?: VoiceoverMixOptions;
 }): Promise<AudioBuffer | null> {
   if (typeof OfflineAudioContext === 'undefined') return null;
 
-  const totalDurationSec = getStoryDurationSec(params.story);
+  const hasVoiceTracks = Boolean(
+    params.voiceover?.enabled &&
+      params.voiceover.tracks &&
+      Object.keys(params.voiceover.tracks).length > 0
+  );
+  const { totalDurationSec } = getStoryTimeline(params.story, params.voiceover);
   const sampleRate = 48000;
-  const totalSamples = Math.round(sampleRate * totalDurationSec);
+  const totalSamples = Math.max(sampleRate, Math.round(sampleRate * totalDurationSec));
   const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
 
-  const vol = params.musicEnabled ? clampVolume(params.musicVolume) : 0;
-  if (vol > 0.005) {
-    const masterGain = offline.createGain();
-    masterGain.gain.setValueAtTime(vol * MAX_SOFT_MUSIC_GAIN, 0);
-    masterGain.connect(offline.destination);
+  const duck = hasVoiceTracks ? VOICE_DUCK_MUSIC_MULTIPLIER : 1.0;
+  const musicVol = params.musicEnabled ? clampVolume(params.musicVolume, 0.45) : 0;
+  if (musicVol > 0.005) {
+    const musicMaster = offline.createGain();
+    musicMaster.gain.setValueAtTime(musicVol * MAX_SOFT_MUSIC_GAIN * duck, 0);
+    musicMaster.connect(offline.destination);
 
     scheduleSoftBackgroundMusic(
       offline,
-      masterGain,
+      musicMaster,
       params.story.musicMood,
       0,
       totalDurationSec,
       0
     );
+  }
+
+  if (hasVoiceTracks && params.voiceover?.tracks) {
+    const voiceVol = clampVolume(params.voiceover.volume ?? 0.92, 0.92);
+    if (voiceVol > 0.005) {
+      const decodedBuffers = await decodeVoiceoverTracksForContext(
+        offline,
+        params.voiceover.tracks
+      );
+      if (decodedBuffers.size > 0) {
+        const voiceMaster = offline.createGain();
+        voiceMaster.gain.setValueAtTime(voiceVol, 0);
+        voiceMaster.connect(offline.destination);
+
+        scheduleVoiceoverTracks({
+          ctx: offline,
+          destination: voiceMaster,
+          story: params.story,
+          voiceover: params.voiceover,
+          decodedBuffers,
+          startOffsetSec: 0,
+          baseTime: 0,
+        });
+      }
+    }
   }
 
   return offline.startRendering();

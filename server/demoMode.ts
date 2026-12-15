@@ -9,8 +9,8 @@
  * - Clearly labels demoMode = true so users know live AI unlocks once GEMINI_API_KEY is added.
  */
 
-import type { RealPublicChannelData } from './youtubeService';
-import { buildBilingualDemoSeoBundle } from './videoSeoHandler';
+import type { RealPublicChannelData } from './youtubeService.ts';
+import { buildBilingualDemoSeoBundle } from './videoSeoHandler.ts';
 
 export const DEMO_MODE_NOTICE =
   'Demo Mode Active: GEMINI_API_KEY is not configured in your server/Vercel environment variables yet. Showing a structured creator template so all tools remain usable. Add GEMINI_API_KEY in Vercel Project Settings → Environment Variables for live custom AI generation.';

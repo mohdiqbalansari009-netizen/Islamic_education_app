@@ -26,6 +26,7 @@ import {
   MY_ISLAMIC_CHANNEL_TAGS,
 } from '../data/islamicCreatorData';
 import {
+  AnimatedContentMode,
   ConversionDirection,
   IslamicToolId,
   IslamicToolResult,
@@ -79,6 +80,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
   const workspaceRef = useRef<HTMLDivElement | null>(null);
 
   const [activeToolId, setActiveToolId] = useState<IslamicToolId>('quran_seo');
+  const [animatedModePrefill, setAnimatedModePrefill] =
+    useState<AnimatedContentMode | undefined>(undefined);
   const [inputText, setInputText] = useState<string>('');
   const [format, setFormat] = useState<VideoFormat>('long');
   const [outputLang, setOutputLang] = useState<OutputLanguage>('hi');
@@ -113,8 +116,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
         setSubOption(target.subOptions?.[0]?.value || '');
       }
     }
+    if (prefill.animatedMode) {
+      setAnimatedModePrefill(prefill.animatedMode);
+    }
     if (prefill.topic) {
       setInputText(prefill.topic);
+    }
+    if (prefill.islamicTool) {
+      window.setTimeout(() => {
+        workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
     }
     onClearPrefill();
   }, [prefill, onClearPrefill]);
@@ -296,11 +307,11 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
   return (
     <div className="space-y-8 pb-8">
       {/* Emerald & Gold Islamic Creator Mode Hero Banner */}
-      <section className="overflow-hidden rounded-2xl border border-[#D4AF37]/30 bg-[#071B14]">
+      <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs">
         <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
           <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
             <div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#D4AF37]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#16834A]">
                 <MoonStar className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {uiLang === 'hi'
@@ -309,13 +320,13 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 </span>
               </div>
 
-              <h1 className="mt-3 font-display text-2xl sm:text-4xl font-bold leading-tight text-[#F8FAF9] text-balance">
+              <h1 className="mt-3 font-display text-2xl sm:text-4xl font-bold leading-tight text-[#111111] text-balance">
                 {uiLang === 'hi'
                   ? 'क़ुरआन, सहीह हदीस, सीरत और इस्लामी इतिहास क्रिएटर स्टूडियो'
                   : 'Authentic Islamic YouTube Creator Dashboard'}
               </h1>
 
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A7C4B8]">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#666666]">
                 {uiLang === 'hi'
                   ? 'हिंदी, उर्दू, अंग्रेज़ी और हिंग्लिश में प्रामाणिक क़ुरआन SEO, सहीह बुखारी हदीस स्क्रिप्ट, सीरत-उन-नबी ﷺ, डॉक्यूमेंट्री, नात SEO, जुमा स्पेशल और तैयार 20-सेकंड Animated Islamic Shorts बनाएँ।'
                   : 'Craft dignified Quran SEO, verified Sahih Hadith scripts, Seerat-un-Nabi ﷺ episodes, history documentaries, Naat SEO, Jummah specials, and ready-to-play 20-second Animated Islamic History Shorts.'}
@@ -325,29 +336,29 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectTool('islamic_shorts')}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#059669] to-[#047857] border border-[#D4AF37]/60 px-5 py-2.5 text-xs font-extrabold tracking-wide text-white shadow-md hover:from-[#10B981] hover:to-[#059669] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D62828] px-5 py-2.5 text-xs font-extrabold tracking-wide text-white shadow-sm hover:bg-[#B91C1C] cursor-pointer"
                 >
-                  <PlaySquare className="h-4 w-4 text-[#F3D88B]" />
+                  <PlaySquare className="h-4 w-4 text-white" />
                   <span>
                     {uiLang === 'hi'
                       ? 'स्टोरी व कोट्स वीडियो बनाएँ'
                       : 'OPEN STORY & QUOTES STUDIO'}
                   </span>
                 </button>
-                <span className="font-mono-num text-[11px] text-[#F3D88B]">
+                <span className="font-mono-num text-[11px] text-[#16834A]">
                   {uiLang === 'hi'
-                    ? 'इस्लामी कहानियाँ व नसीहतें · केवल शांत संगीत · 9:16 व 16:9 MP4'
-                    : 'Stories & Quotes · Soft Music Only · 9:16 & 16:9 MP4'}
+                    ? 'इस्लामी कहानियाँ व कोट्स · उर्दू वॉइसओवर / शांत संगीत · 9:16 व 16:9 MP4'
+                    : 'Stories & Quotes · Urdu Voiceover / Soft Music · 9:16 & 16:9 MP4'}
                 </span>
               </div>
             </div>
 
             {/* Authenticity Charter Strip (Unboxed clean metadata) */}
-            <div className="mt-6 border-t border-[#D4AF37]/20 pt-4">
-              <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#D1FAE5]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+            <div className="mt-6 border-t border-[#E5E7EB] pt-4">
+              <div className="flex items-start gap-2.5 text-xs leading-relaxed text-[#111111]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#16834A]" />
                 <div>
-                  <span className="font-semibold text-[#F3D88B]">
+                  <span className="font-semibold text-[#16834A]">
                     {uiLang === 'hi' ? 'प्रामाणिकता सिद्धांत: ' : 'Authenticity Standard: '}
                   </span>
                   <span>
@@ -362,17 +373,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
           <div className="relative lg:col-span-5">
             <img
-              src="/src/assets/images/islamic_creator_hero_1797164343058.jpg"
-              alt="Emerald marble and antique gold Islamic sanctuary archway illuminated by brass lanterns"
-              referrerPolicy="no-referrer"
+              src="/media/photos/madinah_nabawi_courtyard.jpg"
+              alt="Masjid al-Nabawi courtyard in Madinah real photography"
               className="aspect-[16/9] w-full object-cover lg:aspect-auto lg:h-full"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#04110D]/90 via-[#04110D]/25 to-transparent" />
-            <div className="absolute bottom-4 inset-x-4 flex items-center justify-between text-xs text-[#D1FAE5]">
-              <span className="font-medium text-[#F3D88B]">
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <div className="absolute bottom-4 inset-x-4 flex items-center justify-between text-xs text-white">
+              <span className="font-medium text-white">
                 {uiLang === 'hi' ? '4 भाषाएँ: हिंदी · اردو · EN · Hinglish' : '4 Languages: HI · اردو · EN · Hinglish'}
               </span>
-              <span className="font-mono-num text-[#A7C4B8]">100% Free Tools</span>
+              <span className="font-mono-num text-white/90">100% Free Tools</span>
             </div>
           </div>
         </div>
@@ -381,12 +391,12 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
       {/* 10 Clickable Islamic Creator Tools Grid */}
       <section>
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#F8FAF9]">
+          <h2 className="font-display text-lg font-bold text-[#111111]">
             {uiLang === 'hi'
               ? '10 इस्लामिक क्रिएटर टूल्स चुनें'
               : 'Select an Islamic Creator Tool (10 Tools)'}
           </h2>
-          <span className="text-xs text-[#9CC0B0] font-mono-num">
+          <span className="text-xs text-[#666666] font-mono-num">
             {activeTool.indexLabel} / 10 · {activeTool.shortName[uiLang]}
           </span>
         </div>
@@ -402,23 +412,23 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 onClick={() => handleSelectTool(tool.id)}
                 className={`group flex min-h-[112px] flex-col justify-between rounded-xl border p-4 text-start transition-all duration-150 cursor-pointer ${
                   isActive
-                    ? 'border-[#D4AF37] bg-[#0B2A1F] shadow-sm'
-                    : 'border-[#10B981]/20 bg-[#071B14] hover:border-[#D4AF37]/50 hover:bg-[#09231A]'
+                    ? 'border-[#16834A] bg-[#ECFDF3] shadow-sm'
+                    : 'border-[#E5E7EB] bg-[#FFFFFF] shadow-xs hover:border-[#16834A]/35 hover:bg-[#F5F5F5]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
                       isActive
-                        ? 'border-[#D4AF37]/50 bg-[#D4AF37]/15 text-[#F3D88B]'
-                        : 'border-[#10B981]/20 bg-[#04140E] text-[#10B981]'
+                        ? 'border-[#16834A]/35 bg-[#ECFDF3] text-[#16834A]'
+                        : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#16834A]'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
                   </span>
                   <span
                     className={`font-mono-num text-xs font-semibold ${
-                      isActive ? 'text-[#D4AF37]' : 'text-[#6E9484]'
+                      isActive ? 'text-[#16834A]' : 'text-[#666666]'
                     }`}
                   >
                     {tool.indexLabel}
@@ -428,12 +438,12 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 <div className="mt-3">
                   <h3
                     className={`text-sm font-bold leading-snug ${
-                      isActive ? 'text-[#F3D88B]' : 'text-[#F8FAF9] group-hover:text-[#F3D88B]'
+                      isActive ? 'text-[#16834A]' : 'text-[#111111] group-hover:text-[#16834A]'
                     }`}
                   >
                     {tool.name[uiLang]}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#9CC0B0]">
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#666666]">
                     {tool.tagline[uiLang]}
                   </p>
                 </div>
@@ -444,16 +454,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
       </section>
 
       {/* Quick-Copy Channel Tags & Hashtags Pack */}
-      <section className="rounded-2xl border border-[#D4AF37]/25 bg-[#04140E] p-4 sm:p-5 space-y-3">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#F3D88B]">
-            <Hash className="h-4 w-4 text-[#10B981]" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[#16834A]">
+            <Hash className="h-4 w-4 text-[#16834A]" />
             <span>
               {uiLang === 'hi'
                 ? 'आपके चैनल के मुख्य इस्लामिक टैग्स व हैशटैग्स (18 कीवर्ड्स)'
                 : 'Your Channel Islamic Tags & Hashtags Pack (18 Keywords)'}
             </span>
-            <span className="font-mono-num text-[11px] font-normal text-[#9CC0B0]">
+            <span className="font-mono-num text-[11px] font-normal text-[#666666]">
               {MY_ISLAMIC_CHANNEL_TAGS.join(', ').length}/500
             </span>
           </div>
@@ -464,10 +474,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               onClick={() =>
                 handleCopy('islamic-channel-tags', MY_ISLAMIC_CHANNEL_TAGS.join(', '))
               }
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/35 bg-[#071B14] px-3 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#16834A]/40 bg-[#FFFFFF] shadow-xs px-3 text-xs font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
             >
               {copiedKey === 'islamic-channel-tags' ? (
-                <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                <Check className="h-3.5 w-3.5 text-[#16834A]" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
@@ -489,10 +499,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   MY_ISLAMIC_CHANNEL_HASHTAGS.join(' ')
                 )
               }
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#0B2A1F] px-3 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#16834A]/35 bg-[#ECFDF3] px-3 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
             >
               {copiedKey === 'islamic-channel-hashtags' ? (
-                <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                <Check className="h-3.5 w-3.5 text-[#16834A]" />
               ) : (
                 <Hash className="h-3.5 w-3.5" />
               )}
@@ -518,7 +528,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 setInputText(tag);
                 workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }}
-              className="rounded-md border border-[#10B981]/25 bg-[#071B14] px-2.5 py-1 text-[11px] font-medium text-[#D1FAE5] hover:border-[#D4AF37]/60 hover:text-[#F3D88B] cursor-pointer"
+              className="rounded-md border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-2.5 py-1 text-[11px] font-medium text-[#111111] hover:border-[#16834A]/35 hover:text-[#16834A] cursor-pointer"
             >
               {tag}
             </button>
@@ -529,11 +539,11 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
       {/* Active Tool Workspace */}
       <section
         ref={workspaceRef}
-        className="rounded-2xl border border-[#D4AF37]/30 bg-[#071B14] p-5 sm:p-7"
+        className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-5 sm:p-7"
       >
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#10B981]/20 pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-5">
           <div>
-            <div className="flex items-center gap-2 text-xs text-[#D4AF37] font-mono-num">
+            <div className="flex items-center gap-2 text-xs text-[#16834A] font-mono-num">
               <span>Tool {activeTool.indexLabel}</span>
               <span aria-hidden="true">·</span>
               <span>
@@ -546,23 +556,23 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     : '9:16 Shorts & 16:9 Long Video'}
               </span>
             </div>
-            <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#F8FAF9]">
+            <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-[#111111]">
               {activeTool.name[uiLang]}
             </h2>
-            <p className="mt-1 text-sm text-[#A7C4B8]">
+            <p className="mt-1 text-sm text-[#666666]">
               {activeTool.tagline[uiLang]}
             </p>
           </div>
 
           {activeTool.supportsFormatToggle && (
-            <div className="inline-flex items-center gap-1 rounded-xl border border-[#10B981]/25 bg-[#04140E] p-1 shrink-0">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setFormat('shorts')}
                 className={`min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   format === 'shorts'
-                    ? 'bg-[#059669] text-white'
-                    : 'text-[#9CC0B0] hover:text-white'
+                    ? 'bg-[#16834A] text-white'
+                    : 'text-[#666666] hover:text-[#111111]'
                 }`}
               >
                 {uiLang === 'hi' ? 'शॉर्ट्स (9:16)' : 'Shorts (9:16)'}
@@ -572,8 +582,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 onClick={() => setFormat('long')}
                 className={`min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                   format === 'long'
-                    ? 'bg-[#059669] text-white'
-                    : 'text-[#9CC0B0] hover:text-white'
+                    ? 'bg-[#16834A] text-white'
+                    : 'text-[#666666] hover:text-[#111111]'
                 }`}
               >
                 {uiLang === 'hi' ? 'लॉन्ग वीडियो (16:9)' : 'Long Video (16:9)'}
@@ -588,6 +598,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             <AnimatedShortsMaker
               uiLang={uiLang}
               initialTopic={inputText}
+              initialContentMode={animatedModePrefill}
               onSaveProject={onSaveProject}
             />
           </div>
@@ -598,14 +609,14 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
           {/* Special Conversion Direction Switcher for Tool 9 */}
           {activeToolId === 'hi_ur_converter' ? (
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex flex-1 min-w-[260px] items-center gap-1 rounded-xl border border-[#D4AF37]/30 bg-[#04140E] p-1">
+              <div className="inline-flex flex-1 min-w-[260px] items-center gap-1 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1">
                 <button
                   type="button"
                   onClick={() => setConversionDirection('hi_to_ur')}
                   className={`min-h-[42px] flex-1 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                     conversionDirection === 'hi_to_ur'
-                      ? 'bg-[#059669] text-white'
-                      : 'text-[#9CC0B0] hover:text-white'
+                      ? 'bg-[#16834A] text-white'
+                      : 'text-[#666666] hover:text-[#111111]'
                   }`}
                 >
                   हिंदी → اردو (Hindi to Urdu)
@@ -615,8 +626,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   onClick={() => setConversionDirection('ur_to_hi')}
                   className={`min-h-[42px] flex-1 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                     conversionDirection === 'ur_to_hi'
-                      ? 'bg-[#059669] text-white'
-                      : 'text-[#9CC0B0] hover:text-white'
+                      ? 'bg-[#16834A] text-white'
+                      : 'text-[#666666] hover:text-[#111111]'
                   }`}
                 >
                   اردو → हिंदी (Urdu to Hindi)
@@ -629,7 +640,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     prev === 'hi_to_ur' ? 'ur_to_hi' : 'hi_to_ur'
                   )
                 }
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#D4AF37]/30 bg-[#0A221A] px-4 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#ECFDF3] px-4 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
               >
                 <ArrowLeftRight className="h-4 w-4" />
                 <span>{uiLang === 'hi' ? 'दिशा बदलें' : 'Swap'}</span>
@@ -638,7 +649,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
           ) : (
             /* Output Language Selector (Hindi, Urdu, English, Hinglish) */
             <div>
-              <span className="mb-2 block text-xs font-medium text-[#9CC0B0]">
+              <span className="mb-2 block text-xs font-medium text-[#666666]">
                 {uiLang === 'hi'
                   ? 'आउटपुट भाषा चुनें (4 भाषाएँ)'
                   : 'Output Language (Hindi, Urdu, English, Hinglish)'}
@@ -651,8 +662,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     onClick={() => setOutputLang(lang.id)}
                     className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       outputLang === lang.id
-                        ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
-                        : 'border-[#10B981]/20 bg-[#04140E] text-[#A7C4B8] hover:border-[#D4AF37]/50 hover:text-white'
+                        ? 'border-[#16834A] bg-[#ECFDF3] text-[#16834A]'
+                        : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#666666] hover:border-[#16834A]/35 hover:text-[#111111]'
                     }`}
                   >
                     {lang.label}
@@ -665,7 +676,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
           {/* Optional Sub-Option Selector */}
           {activeTool.subOptions && activeTool.subOptions.length > 0 && (
             <div>
-              <span className="mb-2 block text-xs font-medium text-[#9CC0B0]">
+              <span className="mb-2 block text-xs font-medium text-[#666666]">
                 {activeTool.subOptionLabel?.[uiLang]}
               </span>
               <div className="flex flex-wrap gap-2">
@@ -676,8 +687,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     onClick={() => setSubOption(opt.value)}
                     className={`min-h-[38px] rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       subOption === opt.value
-                        ? 'border-[#10B981] bg-[#059669]/25 text-[#D1FAE5]'
-                        : 'border-[#10B981]/20 bg-[#04140E] text-[#9CC0B0] hover:text-white'
+                        ? 'border-[#16834A] bg-[#ECFDF3] text-[#111111]'
+                        : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#666666] hover:text-[#111111]'
                     }`}
                   >
                     {opt.label[uiLang]}
@@ -692,7 +703,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="islamic-tool-input"
-                className="text-xs font-semibold text-[#F3D88B]"
+                className="text-xs font-semibold text-[#16834A]"
               >
                 {activeTool.inputLabel[uiLang]}
               </label>
@@ -709,7 +720,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         setConversionDirection(idx === 0 ? 'hi_to_ur' : 'ur_to_hi');
                       }
                     }}
-                    className="rounded-md border border-[#10B981]/25 bg-[#04140E] px-2.5 py-1 text-[11px] font-medium text-[#A7C4B8] hover:border-[#D4AF37]/60 hover:text-[#F3D88B] cursor-pointer"
+                    className="rounded-md border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 py-1 text-[11px] font-medium text-[#666666] hover:border-[#16834A]/35 hover:text-[#16834A] cursor-pointer"
                   >
                     {ex.label[uiLang]}
                   </button>
@@ -725,7 +736,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 onChange={(e) => setInputText(e.target.value)}
                 dir={conversionDirection === 'ur_to_hi' ? 'rtl' : 'ltr'}
                 placeholder={activeTool.placeholder[uiLang]}
-                className={`w-full rounded-xl border border-[#10B981]/30 bg-[#04140E] p-4 text-sm text-[#F8FAF9] placeholder-[#6E9484] focus:border-[#D4AF37] focus:outline-none ${
+                className={`w-full rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 text-sm text-[#111111] placeholder-[#888888] focus:border-[#16834A] focus:outline-none ${
                   conversionDirection === 'ur_to_hi' ? 'font-urdu-output text-base' : ''
                 }`}
               />
@@ -736,7 +747,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={activeTool.placeholder[uiLang]}
-                className="w-full min-h-[48px] rounded-xl border border-[#10B981]/30 bg-[#04140E] px-4 text-sm text-[#F8FAF9] placeholder-[#6E9484] focus:border-[#D4AF37] focus:outline-none"
+                className="w-full min-h-[48px] rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] px-4 text-sm text-[#111111] placeholder-[#888888] focus:border-[#16834A] focus:outline-none"
               />
             )}
           </div>
@@ -746,18 +757,18 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#059669] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#10B981] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#D62828] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#B91C1C] disabled:opacity-60 whitespace-nowrap cursor-pointer shadow-xs"
             >
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin text-white" />
                   <span>
                     {uiLang === 'hi' ? 'प्रामाणिक आउटपुट तैयार हो रहा है...' : 'Generating Authentic Output...'}
                   </span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-[#F3D88B]" />
+                  <Sparkles className="h-4 w-4 text-white" />
                   <span>
                     {activeToolId === 'hi_ur_converter'
                       ? uiLang === 'hi'
@@ -771,7 +782,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               )}
             </button>
 
-            <span className="text-xs text-[#8BB3A2]">
+            <span className="text-xs text-[#666666]">
               {uiLang === 'hi'
                 ? 'संदर्भ जांचें · कोई गढ़ी हुई आयत या हदीस नहीं'
                 : 'Verified reference format · Zero invented Quran/Hadith'}
@@ -781,8 +792,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
         {/* Error Banner */}
         {error && (
-          <div className="mt-5 flex items-start gap-3 rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D62828]" />
             <span>{error}</span>
           </div>
         )}
@@ -790,18 +801,18 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
         {/* Loading Skeleton */}
         {loading && (
           <div className="mt-6 space-y-4 animate-pulse">
-            <div className="h-6 w-2/3 rounded-lg bg-[#0D2E22]" />
-            <div className="h-28 w-full rounded-xl bg-[#0D2E22]" />
+            <div className="h-6 w-2/3 rounded-lg bg-[#E5E7EB]" />
+            <div className="h-28 w-full rounded-xl bg-[#E5E7EB]" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="h-24 rounded-xl bg-[#0D2E22]" />
-              <div className="h-24 rounded-xl bg-[#0D2E22]" />
+              <div className="h-24 rounded-xl bg-[#E5E7EB]" />
+              <div className="h-24 rounded-xl bg-[#E5E7EB]" />
             </div>
           </div>
         )}
 
         {/* Live Free Islamic HD Thumbnail Studio directly available for Tool 8 */}
         {activeToolId === 'islamic_thumbnail' && (
-          <div className="mt-7 border-t border-[#D4AF37]/20 pt-6">
+          <div className="mt-7 border-t border-[#E5E7EB] pt-6">
             <IslamicThumbnailCanvas
               uiLang={uiLang}
               format={format}
@@ -818,13 +829,13 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
         {/* Empty State (for tools 1–7, 9–10 when no result yet) */}
         {!loading && !result && activeToolId !== 'islamic_thumbnail' && (
-          <div className="mt-6 rounded-xl border border-dashed border-[#D4AF37]/25 bg-[#04140E] p-6 text-center">
-            <p className="text-sm font-medium text-[#D1FAE5]">
+          <div className="mt-6 rounded-xl border border-dashed border-[#E5E7EB] bg-[#F5F5F5] p-6 text-center">
+            <p className="text-sm font-medium text-[#111111]">
               {uiLang === 'hi'
                 ? 'ऊपर विषय लिखें या किसी उदाहरण पर क्लिक करके "जनरेट करें" दबाएँ।'
                 : 'Enter a topic above or click a sample prompt, then press Generate.'}
             </p>
-            <p className="mt-1.5 text-xs text-[#8BB3A2]">
+            <p className="mt-1.5 text-xs text-[#666666]">
               {uiLang === 'hi'
                 ? 'सभी आउटपुट कॉपी, व्हाट्सएप शेयर और लोकल प्रोजेक्ट सेव के लिए तैयार मिलेंगे।'
                 : 'Every generated output includes source classification, copy buttons, WhatsApp share, and local Save Project.'}
@@ -834,10 +845,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
         {/* Populated Structured Results */}
         {!loading && result && (
-          <div className="mt-7 space-y-6 border-t border-[#D4AF37]/25 pt-6">
+          <div className="mt-7 space-y-6 border-t border-[#E5E7EB] pt-6">
             {result.demoMode && result.demoNotice && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-[#D4AF37]/35 bg-[#04140E] p-4 text-xs leading-relaxed text-[#F3D88B]">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+              <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 text-xs leading-relaxed text-[#16834A]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#16834A]" />
                 <span>{result.demoNotice}</span>
               </div>
             )}
@@ -845,12 +856,12 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             {/* Result Header + Copy / Share / Save Actions */}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <div className="text-xs font-medium text-[#D4AF37]">
+                <div className="text-xs font-medium text-[#16834A]">
                   {activeTool.name[uiLang]}
                 </div>
                 <h3
                   dir={isOutputRtl ? 'rtl' : 'ltr'}
-                  className={`mt-1 font-display text-lg sm:text-xl font-bold text-[#F8FAF9] ${
+                  className={`mt-1 font-display text-lg sm:text-xl font-bold text-[#111111] ${
                     isOutputRtl ? 'font-urdu-output' : ''
                   }`}
                 >
@@ -862,10 +873,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCopy('all', buildFullTextSummary(result))}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-3.5 text-xs font-semibold text-[#F8FAF9] hover:border-[#D4AF37] cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-xs font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
                 >
                   {copiedKey === 'all' ? (
-                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                    <Check className="h-3.5 w-3.5 text-[#16834A]" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
@@ -892,10 +903,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                       setTimeout(() => setCopiedKey(null), 1800);
                     }
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#10B981]/30 bg-[#04140E] px-3.5 text-xs font-semibold text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-xs font-semibold text-[#111111] hover:border-[#16834A] cursor-pointer"
                 >
                   {copiedKey === 'share' ? (
-                    <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                    <Check className="h-3.5 w-3.5 text-[#16834A]" />
                   ) : (
                     <Share2 className="h-3.5 w-3.5" />
                   )}
@@ -913,7 +924,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 <button
                   type="button"
                   onClick={handleSave}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D4AF37] px-4 text-xs font-bold text-[#04140E] hover:bg-[#E8CC75] cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D62828] px-4 text-xs font-bold text-white hover:bg-[#B91C1C] cursor-pointer"
                 >
                   {savedNotice ? (
                     <Check className="h-3.5 w-3.5" />
@@ -934,9 +945,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             </div>
 
             {/* Source Verification & Authenticity Panel */}
-            <div className="rounded-xl border border-[#D4AF37]/30 bg-[#04140E] p-4 sm:p-5 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#F3D88B]">
-                <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#16834A]">
+                <ShieldCheck className="h-4 w-4 text-[#16834A]" />
                 <span>
                   {uiLang === 'hi'
                     ? 'स्रोत वर्गीकरण और प्रामाणिकता नोट'
@@ -945,13 +956,13 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               </div>
 
               {result.sourceClassification && (
-                <p className="text-xs leading-relaxed text-[#D1FAE5]">
+                <p className="text-xs leading-relaxed text-[#111111]">
                   {result.sourceClassification}
                 </p>
               )}
 
               {result.references.length > 0 && (
-                <div className="divide-y divide-[#10B981]/15 pt-1">
+                <div className="divide-y divide-[#E5E7EB] pt-1">
                   {result.references.map((ref, idx) => (
                     <div key={idx} className="py-2.5 first:pt-1 last:pb-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -959,21 +970,21 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                           className={`font-bold ${
                             ref.sourceType === 'Sahih al-Bukhari' ||
                             ref.sourceType === 'Quran'
-                              ? 'text-[#F3D88B]'
+                              ? 'text-[#16834A]'
                               : ref.sourceType === 'Verification Required'
-                                ? 'text-amber-300'
-                                : 'text-[#34D399]'
+                                ? 'text-amber-800'
+                                : 'text-[#16834A]'
                           }`}
                         >
                           {ref.sourceType}
                         </span>
-                        <span aria-hidden="true" className="text-[#6E9484]">·</span>
-                        <span className="font-semibold text-white">{ref.citation}</span>
-                        <span aria-hidden="true" className="text-[#6E9484]">·</span>
-                        <span className="text-[#9CC0B0]">{ref.authenticityLabel}</span>
+                        <span aria-hidden="true" className="text-[#666666]">·</span>
+                        <span className="font-semibold text-[#111111]">{ref.citation}</span>
+                        <span aria-hidden="true" className="text-[#666666]">·</span>
+                        <span className="text-[#666666]">{ref.authenticityLabel}</span>
                       </div>
                       {ref.notes && (
-                        <p className="mt-1 text-xs text-[#9CC0B0]">{ref.notes}</p>
+                        <p className="mt-1 text-xs text-[#666666]">{ref.notes}</p>
                       )}
                     </div>
                   ))}
@@ -981,8 +992,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               )}
 
               {result.unverifiedWarning && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-400/25 bg-amber-950/25 p-3 text-xs leading-relaxed text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-[#FFFBEB] p-3 text-xs leading-relaxed text-amber-900">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                   <span>{result.unverifiedWarning}</span>
                 </div>
               )}
@@ -990,21 +1001,21 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
             {/* 3-4 Page 9:16 Vertical Shorts Workflow (Tool 07) */}
             {result.shortsPages && result.shortsPages.length > 0 && (
-              <div className="rounded-xl border border-[#D4AF37]/40 bg-[#04140E] p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#10B981]/20 pb-3">
+              <div className="rounded-xl border border-[#16834A]/35 bg-[#F5F5F5] p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#F3D88B]">
-                      <PlaySquare className="h-4 w-4 text-[#10B981]" />
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#16834A]">
+                      <PlaySquare className="h-4 w-4 text-[#16834A]" />
                       <span>
                         {uiLang === 'hi'
                           ? `${result.shortsPages.length}-पेज वर्टिकल शॉर्ट्स वर्कफ़्लो (9:16)`
                           : `${result.shortsPages.length}-Page Vertical Shorts Workflow (9:16)`}
                       </span>
-                      <span className="rounded-md border border-[#D4AF37]/40 bg-[#071B14] px-2 py-0.5 font-mono-num text-[11px] text-[#D4AF37]">
+                      <span className="rounded-md border border-[#16834A]/35 bg-[#FFFFFF] shadow-xs px-2 py-0.5 font-mono-num text-[11px] text-[#16834A]">
                         9:16
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#9CC0B0]">
+                    <p className="mt-1 text-xs text-[#666666]">
                       {uiLang === 'hi'
                         ? 'हर पेज के लिए अलग 9:16 गैर-चित्रात्मक इमेज प्रॉम्प्ट, वॉयसओवर और कैप्शन तैयार हैं।'
                         : 'Each page includes its own narration, 9:16 vertical caption, and separate non-figurative image prompt.'}
@@ -1021,10 +1032,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                           .join('\n\n')
                       )
                     }
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 bg-[#071B14] px-3 text-xs font-semibold text-[#F3D88B] hover:border-[#D4AF37] cursor-pointer"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#16834A]/35 bg-[#FFFFFF] shadow-xs px-3 text-xs font-semibold text-[#16834A] hover:border-[#16834A] cursor-pointer"
                   >
                     {copiedKey === 'all_page_prompts' ? (
-                      <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                      <Check className="h-3.5 w-3.5 text-[#16834A]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -1047,8 +1058,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     onClick={() => setSelectedShortsPage('all')}
                     className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                       selectedShortsPage === 'all'
-                        ? 'border-[#D4AF37] bg-[#0B2A1F] text-[#F3D88B]'
-                        : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
+                        ? 'border-[#16834A] bg-[#ECFDF3] text-[#16834A]'
+                        : 'border-[#E5E7EB] bg-[#FFFFFF] shadow-xs text-[#666666] hover:text-[#111111]'
                     }`}
                   >
                     {uiLang === 'hi'
@@ -1062,8 +1073,8 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                       onClick={() => setSelectedShortsPage(page.pageNumber)}
                       className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                         selectedShortsPage === page.pageNumber
-                          ? 'border-[#10B981] bg-[#059669]/25 text-[#D1FAE5]'
-                          : 'border-[#10B981]/20 bg-[#071B14] text-[#9CC0B0] hover:text-white'
+                          ? 'border-[#16834A] bg-[#ECFDF3] text-[#111111]'
+                          : 'border-[#E5E7EB] bg-[#FFFFFF] shadow-xs text-[#666666] hover:text-[#111111]'
                       }`}
                     >
                       {uiLang === 'hi' ? `पेज ${page.pageNumber}` : `Page ${page.pageNumber}`}
@@ -1083,21 +1094,21 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     .map((page) => (
                       <div
                         key={page.pageNumber}
-                        className="flex flex-col justify-between rounded-xl border border-[#10B981]/25 bg-[#071B14] p-4 space-y-3"
+                        className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs p-4 space-y-3"
                       >
                         <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2 border-b border-[#10B981]/15 pb-2.5">
+                          <div className="flex items-start justify-between gap-2 border-b border-[#E5E7EB] pb-2.5">
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[#D4AF37]">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-num text-[#16834A]">
                                 <span>PAGE 0{page.pageNumber}</span>
                                 <span aria-hidden="true">·</span>
                                 <span>{page.duration}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="text-[#34D399]">{page.aspectRatio}</span>
+                                <span className="text-[#16834A]">{page.aspectRatio}</span>
                               </div>
                               <h5
                                 dir={isOutputRtl ? 'rtl' : 'ltr'}
-                                className={`mt-1 text-sm font-bold text-[#F8FAF9] ${
+                                className={`mt-1 text-sm font-bold text-[#111111] ${
                                   isOutputRtl ? 'font-urdu-output text-base' : ''
                                 }`}
                               >
@@ -1109,7 +1120,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                           {/* Narration */}
                           <div>
                             <div className="mb-1 flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-semibold text-[#9CC0B0]">
+                              <span className="text-[11px] font-semibold text-[#666666]">
                                 {uiLang === 'hi' ? 'वॉयसओवर स्क्रिप्ट' : 'Voiceover Narration'}
                               </span>
                               <button
@@ -1117,14 +1128,14 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                                 onClick={() =>
                                   handleCopy(`sp_nar_${page.pageNumber}`, page.narration)
                                 }
-                                className="text-[11px] font-medium text-[#34D399] hover:text-[#F3D88B] cursor-pointer"
+                                className="text-[11px] font-medium text-[#16834A] hover:text-[#16834A] cursor-pointer"
                               >
                                 {copiedKey === `sp_nar_${page.pageNumber}` ? 'Copied' : 'Copy'}
                               </button>
                             </div>
                             <p
                               dir={isOutputRtl ? 'rtl' : 'ltr'}
-                              className={`text-xs leading-relaxed text-[#F8FAF9] ${
+                              className={`text-xs leading-relaxed text-[#111111] ${
                                 isOutputRtl ? 'font-urdu-output text-sm leading-loose' : ''
                               }`}
                             >
@@ -1133,9 +1144,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                           </div>
 
                           {/* On-Screen Caption */}
-                          <div className="rounded-lg border border-[#D4AF37]/20 bg-[#04140E] px-3 py-2">
+                          <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#D4AF37]">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#16834A]">
                                 {uiLang === 'hi' ? '9:16 स्क्रीन कैप्शन' : '9:16 On-Screen Caption'}
                               </span>
                               <button
@@ -1143,14 +1154,14 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                                 onClick={() =>
                                   handleCopy(`sp_cap_${page.pageNumber}`, page.onScreenText)
                                 }
-                                className="text-[11px] text-[#9CC0B0] hover:text-white cursor-pointer"
+                                className="text-[11px] text-[#666666] hover:text-[#111111] cursor-pointer"
                               >
                                 {copiedKey === `sp_cap_${page.pageNumber}` ? 'Copied' : 'Copy'}
                               </button>
                             </div>
                             <p
                               dir={isOutputRtl ? 'rtl' : 'ltr'}
-                              className={`mt-1 text-xs font-bold text-[#F3D88B] ${
+                              className={`mt-1 text-xs font-bold text-[#16834A] ${
                                 isOutputRtl ? 'font-urdu-output text-sm' : ''
                               }`}
                             >
@@ -1160,9 +1171,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         </div>
 
                         {/* Separate 9:16 Image Prompt for this Page */}
-                        <div className="rounded-lg border border-[#10B981]/30 bg-[#04140E] p-3">
+                        <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] p-3">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#34D399]">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#16834A]">
                               <ImageIcon className="h-3.5 w-3.5" />
                               <span>
                                 {uiLang === 'hi'
@@ -1175,10 +1186,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                               onClick={() =>
                                 handleCopy(`sp_img_${page.pageNumber}`, page.imagePrompt)
                               }
-                              className="inline-flex items-center gap-1 rounded-md border border-[#10B981]/30 px-2 py-0.5 text-[11px] font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#E5E7EB] px-2 py-0.5 text-[11px] font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                             >
                               {copiedKey === `sp_img_${page.pageNumber}` ? (
-                                <Check className="h-3 w-3 text-[#10B981]" />
+                                <Check className="h-3 w-3 text-[#16834A]" />
                               ) : (
                                 <Copy className="h-3 w-3" />
                               )}
@@ -1187,7 +1198,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                               </span>
                             </button>
                           </div>
-                          <p className="text-xs leading-relaxed text-[#D1FAE5]">
+                          <p className="text-xs leading-relaxed text-[#111111]">
                             {page.imagePrompt}
                           </p>
                         </div>
@@ -1199,9 +1210,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
             {/* Primary Output Block (Script / Documentary / Converted Text) */}
             {result.primaryContent && (
-              <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h4 className="text-xs font-bold text-[#F3D88B]">
+                  <h4 className="text-xs font-bold text-[#16834A]">
                     {activeToolId === 'hi_ur_converter'
                       ? conversionDirection === 'hi_to_ur'
                         ? uiLang === 'hi'
@@ -1217,10 +1228,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopy('primary', result.primaryContent)}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/25 px-3 text-xs font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 text-xs font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                   >
                     {copiedKey === 'primary' ? (
-                      <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                      <Check className="h-3.5 w-3.5 text-[#16834A]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -1230,7 +1241,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
                 <div
                   dir={isOutputRtl ? 'rtl' : 'ltr'}
-                  className={`whitespace-pre-wrap text-sm leading-relaxed text-[#F8FAF9] ${
+                  className={`whitespace-pre-wrap text-sm leading-relaxed text-[#111111] ${
                     isOutputRtl ? 'font-urdu-output text-base leading-loose' : ''
                   }`}
                 >
@@ -1238,15 +1249,15 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 </div>
 
                 {result.arabicNote && (
-                  <div className="mt-4 border-t border-[#10B981]/15 pt-3">
-                    <div className="text-[11px] font-semibold text-[#D4AF37]">
+                  <div className="mt-4 border-t border-[#E5E7EB] pt-3">
+                    <div className="text-[11px] font-semibold text-[#16834A]">
                       {uiLang === 'hi'
                         ? 'अरबी / मुसहफ़ व संदर्भ सत्यापन नोट'
                         : 'Arabic / Mushaf Verification Note'}
                     </div>
                     <p
                       dir="auto"
-                      className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#D1FAE5]"
+                      className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#111111]"
                     >
                       {result.arabicNote}
                     </p>
@@ -1254,9 +1265,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                 )}
 
                 {result.transliterationGuide && (
-                  <div className="mt-4 border-t border-[#10B981]/15 pt-3">
+                  <div className="mt-4 border-t border-[#E5E7EB] pt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#D4AF37]">
+                      <span className="text-[11px] font-semibold text-[#16834A]">
                         {uiLang === 'hi'
                           ? 'उच्चारण व वॉयसओवर गाइड (Pronunciation)'
                           : 'Voiceover Pronunciation & Transliteration Guide'}
@@ -1266,12 +1277,12 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         onClick={() =>
                           handleCopy('translit', result.transliterationGuide)
                         }
-                        className="text-xs text-[#9CC0B0] hover:text-white cursor-pointer"
+                        className="text-xs text-[#666666] hover:text-[#111111] cursor-pointer"
                       >
                         {copiedKey === 'translit' ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#A7C4B8]">
+                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-[#666666]">
                       {result.transliterationGuide}
                     </p>
                   </div>
@@ -1281,9 +1292,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
             {/* Video Titles List */}
             {result.titles.length > 0 && (
-              <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h4 className="text-xs font-bold text-[#F3D88B]">
+                  <h4 className="text-xs font-bold text-[#16834A]">
                     {uiLang === 'hi'
                       ? `YouTube वीडियो टाइटल (${result.titles.length})`
                       : `YouTube Video Titles (${result.titles.length})`}
@@ -1296,10 +1307,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         result.titles.map((t) => t.title).join('\n')
                       )
                     }
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/25 px-3 text-xs font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 text-xs font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                   >
                     {copiedKey === 'all_titles' ? (
-                      <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                      <Check className="h-3.5 w-3.5 text-[#16834A]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -1307,7 +1318,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   </button>
                 </div>
 
-                <div className="divide-y divide-[#10B981]/15">
+                <div className="divide-y divide-[#E5E7EB]">
                   {result.titles.map((item, idx) => (
                     <div
                       key={idx}
@@ -1316,13 +1327,13 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                       <div className="min-w-0 flex-1">
                         <p
                           dir={isOutputRtl ? 'rtl' : 'ltr'}
-                          className={`text-sm font-semibold text-[#F8FAF9] ${
+                          className={`text-sm font-semibold text-[#111111] ${
                             isOutputRtl ? 'font-urdu-output text-base' : ''
                           }`}
                         >
                           {item.title}
                         </p>
-                        <div className="mt-1 flex items-center gap-2 text-[11px] text-[#9CC0B0]">
+                        <div className="mt-1 flex items-center gap-2 text-[11px] text-[#666666]">
                           <span>{item.angle}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono-num">
@@ -1334,10 +1345,10 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         type="button"
                         onClick={() => handleCopy(`title_${idx}`, item.title)}
                         aria-label="Copy title"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#10B981]/20 text-[#9CC0B0] hover:border-[#D4AF37] hover:text-white cursor-pointer"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#666666] hover:border-[#16834A] hover:text-[#111111] cursor-pointer"
                       >
                         {copiedKey === `title_${idx}` ? (
-                          <Check className="h-4 w-4 text-[#10B981]" />
+                          <Check className="h-4 w-4 text-[#16834A]" />
                         ) : (
                           <Copy className="h-4 w-4" />
                         )}
@@ -1351,18 +1362,18 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             {/* SEO Description + Hashtags + Tags */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {result.description && (
-                <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-[#F3D88B]">
+                    <h4 className="text-xs font-bold text-[#16834A]">
                       {uiLang === 'hi' ? 'SEO डिस्क्रिप्शन' : 'SEO Video Description'}
                     </h4>
                     <button
                       type="button"
                       onClick={() => handleCopy('desc', result.description)}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/25 px-3 text-xs font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 text-xs font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                     >
                       {copiedKey === 'desc' ? (
-                        <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                        <Check className="h-3.5 w-3.5 text-[#16834A]" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
@@ -1371,7 +1382,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                   </div>
                   <p
                     dir={isOutputRtl ? 'rtl' : 'ltr'}
-                    className={`whitespace-pre-wrap text-xs leading-relaxed text-[#D1FAE5] ${
+                    className={`whitespace-pre-wrap text-xs leading-relaxed text-[#111111] ${
                       isOutputRtl ? 'font-urdu-output text-sm leading-loose' : ''
                     }`}
                   >
@@ -1382,9 +1393,9 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
               <div className="space-y-5">
                 {result.hashtags.length > 0 && (
-                  <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+                  <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <h4 className="text-xs font-bold text-[#F3D88B]">
+                      <h4 className="text-xs font-bold text-[#16834A]">
                         {uiLang === 'hi'
                           ? `हैशटैग्स (${result.hashtags.length})`
                           : `Hashtags (${result.hashtags.length})`}
@@ -1394,47 +1405,47 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         onClick={() =>
                           handleCopy('hashtags', result.hashtags.join(' '))
                         }
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/25 px-3 text-xs font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 text-xs font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                       >
                         {copiedKey === 'hashtags' ? (
-                          <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                          <Check className="h-3.5 w-3.5 text-[#16834A]" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
                         <span>{copiedKey === 'hashtags' ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#34D399]">
+                    <p className="text-xs leading-relaxed text-[#16834A]">
                       {result.hashtags.join(' ')}
                     </p>
                   </div>
                 )}
 
                 {result.tags.length > 0 && (
-                  <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+                  <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-bold text-[#F3D88B]">
+                        <h4 className="text-xs font-bold text-[#16834A]">
                           {uiLang === 'hi' ? 'YouTube टैग्स' : 'YouTube Tags'}
                         </h4>
-                        <span className="font-mono-num text-[11px] text-[#9CC0B0]">
+                        <span className="font-mono-num text-[11px] text-[#666666]">
                           {tagsJoined.length} / 500
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleCopy('tags', tagsJoined)}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#10B981]/25 px-3 text-xs font-medium text-[#D1FAE5] hover:border-[#D4AF37] cursor-pointer"
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 text-xs font-medium text-[#111111] hover:border-[#16834A] cursor-pointer"
                       >
                         {copiedKey === 'tags' ? (
-                          <Check className="h-3.5 w-3.5 text-[#10B981]" />
+                          <Check className="h-3.5 w-3.5 text-[#16834A]" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
                         <span>{copiedKey === 'tags' ? 'Copied' : 'Copy'}</span>
                       </button>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#D1FAE5]">
+                    <p className="text-xs leading-relaxed text-[#111111]">
                       {tagsJoined}
                     </p>
                   </div>
@@ -1444,33 +1455,33 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
 
             {/* Non-Figurative Scene Prompts */}
             {result.scenePrompts.length > 0 && (
-              <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-xs font-bold text-[#F3D88B]">
+                  <h4 className="text-xs font-bold text-[#16834A]">
                     {uiLang === 'hi'
                       ? 'सम्मानजनक गैर-चित्रात्मक सीन प्रॉम्प्ट्स (B-Roll)'
                       : 'Respectful Non-Figurative Scene Prompts (B-Roll)'}
                   </h4>
-                  <span className="text-[11px] text-[#9CC0B0]">
+                  <span className="text-[11px] text-[#666666]">
                     {uiLang === 'hi'
                       ? 'कोई पैग़म्बर या मानवीय चित्रण नहीं'
                       : 'Strictly architecture, calligraphy & landscapes'}
                   </span>
                 </div>
 
-                <div className="divide-y divide-[#10B981]/15">
+                <div className="divide-y divide-[#E5E7EB]">
                   {result.scenePrompts.map((scene, idx) => (
                     <div key={idx} className="py-3 first:pt-1 last:pb-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                        <span className="font-mono-num font-bold text-[#D4AF37]">
+                        <span className="font-mono-num font-bold text-[#16834A]">
                           {scene.timestamp}
                         </span>
-                        <span aria-hidden="true" className="text-[#6E9484]">·</span>
-                        <span className="text-[#9CC0B0]">{scene.cameraCue}</span>
-                        <span aria-hidden="true" className="text-[#6E9484]">·</span>
-                        <span className="text-[#34D399]">{scene.audioCue}</span>
+                        <span aria-hidden="true" className="text-[#666666]">·</span>
+                        <span className="text-[#666666]">{scene.cameraCue}</span>
+                        <span aria-hidden="true" className="text-[#666666]">·</span>
+                        <span className="text-[#16834A]">{scene.audioCue}</span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#F8FAF9]">
+                      <p className="mt-1 text-xs leading-relaxed text-[#111111]">
                         {scene.visualPrompt}
                       </p>
                     </div>
@@ -1482,16 +1493,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
             {/* Thumbnail Text Hooks + Practical Creator Tips */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {result.thumbnailTexts.length > 0 && (
-                <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold text-[#F3D88B]">
+                    <h4 className="text-xs font-bold text-[#16834A]">
                       {uiLang === 'hi' ? 'थंबनेल टेक्स्ट सुझाव' : 'Thumbnail Text Suggestions'}
                     </h4>
                     {activeToolId !== 'islamic_thumbnail' && (
                       <button
                         type="button"
                         onClick={() => handleSelectTool('islamic_thumbnail')}
-                        className="text-xs font-semibold text-[#34D399] hover:text-[#F3D88B] cursor-pointer"
+                        className="text-xs font-semibold text-[#16834A] hover:text-[#16834A] cursor-pointer"
                       >
                         {uiLang === 'hi' ? 'थंबनेल मेकर खोलें →' : 'Open Thumbnail Maker →'}
                       </button>
@@ -1501,11 +1512,11 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                     {result.thumbnailTexts.map((txt, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#10B981]/15 bg-[#071B14] px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] shadow-xs px-3 py-2"
                       >
                         <span
                           dir={isOutputRtl ? 'rtl' : 'ltr'}
-                          className={`text-xs font-semibold text-[#F8FAF9] ${
+                          className={`text-xs font-semibold text-[#111111] ${
                             isOutputRtl ? 'font-urdu-output text-sm' : ''
                           }`}
                         >
@@ -1514,7 +1525,7 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopy(`thumb_${idx}`, txt)}
-                          className="text-xs text-[#9CC0B0] hover:text-white cursor-pointer shrink-0"
+                          className="text-xs text-[#666666] hover:text-[#111111] cursor-pointer shrink-0"
                         >
                           {copiedKey === `thumb_${idx}` ? 'Copied' : 'Copy'}
                         </button>
@@ -1525,16 +1536,16 @@ export const IslamicCreatorPage: React.FC<IslamicCreatorPageProps> = ({
               )}
 
               {result.practicalTips.length > 0 && (
-                <div className="rounded-xl border border-[#10B981]/25 bg-[#04140E] p-4 sm:p-5">
-                  <h4 className="mb-3 text-xs font-bold text-[#F3D88B]">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 sm:p-5">
+                  <h4 className="mb-3 text-xs font-bold text-[#16834A]">
                     {uiLang === 'hi'
                       ? 'एडिटिंग, प्रस्तुति व SEO टिप्स'
                       : 'Presentation, Editing & SEO Tips'}
                   </h4>
-                  <ul className="space-y-2 text-xs leading-relaxed text-[#D1FAE5]">
+                  <ul className="space-y-2 text-xs leading-relaxed text-[#111111]">
                     {result.practicalTips.map((tip, idx) => (
                       <li key={idx} className="flex gap-2">
-                        <span className="font-mono-num text-[#D4AF37]">
+                        <span className="font-mono-num text-[#16834A]">
                           0{idx + 1}.
                         </span>
                         <span>{tip}</span>

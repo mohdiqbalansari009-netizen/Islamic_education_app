@@ -195,6 +195,7 @@ export interface StudioPrefill {
   format?: VideoFormat;
   contentMode?: ContentToolMode;
   islamicTool?: IslamicToolId;
+  animatedMode?: AnimatedContentMode;
 }
 
 export type AnimatedVisualKey =
@@ -208,7 +209,16 @@ export type AnimatedVisualKey =
   | 'madinah_nabawi_video'
   | 'green_dome_video'
   | 'masjid_al_aqsa_gold'
+  | 'masjid_aqsa_video'
   | 'ramadan_jummah_night'
+  | 'quran_rehal_closeup'
+  | 'quran_sunbeams_video'
+  | 'rain_mosque_courtyard'
+  | 'rain_courtyard_video'
+  | 'arabian_night_moonlight'
+  | 'geometric_lantern_arch'
+  | 'ancient_islamic_city_dawn'
+  | 'ancient_city_video'
   | 'mountain_dawn'
   | 'desert_oasis'
   | 'manuscript_desk'
@@ -226,13 +236,21 @@ export type AnimatedVisualKey =
 
 export type IslamicGalleryCategory =
   | 'all'
+  | 'videos'
   | 'makkah'
   | 'madinah'
   | 'aqsa'
   | 'ramadan'
-  | 'videos'
+  | 'nature'
   | 'architecture'
   | 'uploads';
+
+export interface FailedVisualAsset {
+  key: string;
+  label: string;
+  src: string;
+  reason: string;
+}
 
 export type GoldenLightPreset =
   | 'golden_glow'
@@ -246,15 +264,49 @@ export interface UserUploadedMedia {
   mediaType: 'image' | 'video';
   src: string;
   createdAt: number;
+  width?: number;
+  height?: number;
+  resolutionBadge?: string;
+}
+
+export type VoiceoverLanguage = 'ur';
+
+export type VoiceoverVoicePreset = 'Charon' | 'Fenrir';
+
+export interface SceneVoiceoverLine {
+  lineIndex: number;
+  text: string;
+  spokenText: string;
+  startSec: number;
+  endSec: number;
+}
+
+export interface SceneVoiceoverTrack {
+  sceneNumber: number;
+  language: VoiceoverLanguage;
+  voiceName: VoiceoverVoicePreset;
+  audioBase64: string;
+  mimeType: 'audio/wav';
+  durationSec: number;
+  lines: SceneVoiceoverLine[];
+}
+
+export interface VoiceoverSettings {
+  enabled: boolean;
+  language: VoiceoverLanguage;
+  voiceName: VoiceoverVoicePreset;
+  speed: number;
+  volume: number;
 }
 
 export type AnimatedContentMode = 'story' | 'quotes';
 
 export type AnimatedAspectRatio = '9:16' | '16:9';
 
-export type AnimatedSceneCount = 4 | 8 | 12 | 20 | 24 | 30;
+export type AnimatedSceneCount = 4 | 6 | 8 | 12 | 20 | 24 | 30;
 
 export type AnimatedCameraMotion =
+  | 'drone_aerial'
   | 'zoom_in'
   | 'pan_right'
   | 'pan_left'

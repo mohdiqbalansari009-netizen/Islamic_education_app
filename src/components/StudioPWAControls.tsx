@@ -26,7 +26,7 @@ export const StudioPWAInstallButton: React.FC<StudioPWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={install}
-        className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#F43F5E] whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#D62828] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B91C1C] whitespace-nowrap shrink-0 cursor-pointer shadow-sm ${
           fullWidth ? 'w-full' : ''
         }`}
       >
@@ -41,23 +41,23 @@ export const StudioPWAInstallButton: React.FC<StudioPWAInstallButtonProps> = ({
       <button
         type="button"
         onClick={() => setShowGuide(true)}
-        className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-[#D4AF37]/35 bg-[#121216] px-4 py-2 text-xs font-semibold text-[#E8CC75] transition-colors hover:bg-[#1A1A20] whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#16834A] hover:text-[#16834A] whitespace-nowrap shrink-0 cursor-pointer ${
           fullWidth ? 'w-full' : ''
         }`}
       >
-        <Download className="h-4 w-4 shrink-0" />
+        <Download className="h-4 w-4 shrink-0 text-[#16834A]" />
         <span>{label}</span>
       </button>
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#121216] p-6 text-[#FAFAFA] shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-6 text-[#111111] shadow-xl">
             <div className="flex items-center justify-between gap-4">
-              <h3 className="font-display text-lg font-bold text-white">
+              <h3 className="font-display text-lg font-bold text-[#111111]">
                 {uiLang === 'hi'
                   ? 'SUPER YOUTUBE STUDIO इंस्टॉल करें'
                   : 'Install SUPER YOUTUBE STUDIO'}
@@ -65,13 +65,13 @@ export const StudioPWAInstallButton: React.FC<StudioPWAInstallButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-[#A1A1AA] hover:bg-white/10 hover:text-white cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-[#666666] hover:bg-[#F5F5F5] hover:text-[#111111] cursor-pointer"
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-[#D4D4D8]">
+            <p className="mt-3 text-sm leading-relaxed text-[#666666]">
               {isIOS
                 ? uiLang === 'hi'
                   ? 'iPhone/iPad Safari में नीचे Share बटन दबाएँ और "Add to Home Screen" चुनें।'
@@ -83,7 +83,7 @@ export const StudioPWAInstallButton: React.FC<StudioPWAInstallButtonProps> = ({
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="mt-5 w-full min-h-[44px] rounded-lg bg-[#E11D48] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#F43F5E] cursor-pointer"
+              className="mt-5 w-full min-h-[44px] rounded-xl bg-[#D62828] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#B91C1C] cursor-pointer"
             >
               {uiLang === 'hi' ? 'समझ गया' : 'Got It'}
             </button>
@@ -103,7 +103,7 @@ export const StudioOfflineBanner: React.FC<{ uiLang: UILanguage }> = ({
   return (
     <div
       role="status"
-      className="border-b border-[#D4AF37]/30 bg-[#1B170E] px-4 py-2 text-center text-xs text-[#E8CC75]"
+      className="border-b border-[#16834A]/20 bg-[#ECFDF3] px-4 py-2 text-center text-xs font-medium text-[#16834A]"
     >
       <div className="mx-auto flex max-w-7xl items-center justify-center gap-2">
         <WifiOff className="h-3.5 w-3.5 shrink-0" />

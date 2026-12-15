@@ -2,23 +2,28 @@
 
 @layer base {
   :root {
-    --studio-bg: #09090B;
-    --studio-surface: #121216;
-    --studio-elevated: #1A1A20;
-    --studio-red: #E11D48;
-    --studio-gold: #D4AF37;
-    --studio-ink: #FAFAFA;
-    --studio-muted: #A1A1AA;
+    --studio-bg: #FFFFFF;
+    --studio-surface: #F5F5F5;
+    --studio-card: #FFFFFF;
+    --studio-border: #E5E7EB;
+    --studio-red: #D62828;
+    --studio-red-hover: #B91C1C;
+    --studio-green: #16834A;
+    --studio-green-soft: #ECFDF3;
+    --studio-ink: #111111;
+    --studio-muted: #666666;
   }
 
   html {
     scroll-behavior: smooth;
-    background-color: #09090B;
-    color: #FAFAFA;
+    background-color: #FFFFFF;
+    color: #111111;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+    background-color: #FFFFFF;
+    color: #111111;
     overflow-x: hidden;
   }
 }
@@ -39,26 +44,14 @@
   line-height: 2.25;
 }
 
-.font-brand-gold {
+.font-brand-serif {
   font-family: 'Cinzel', 'Outfit', Georgia, serif;
 }
 
-.deen-gold-text {
+.deen-brand-text {
   font-family: 'Cinzel', 'Outfit', Georgia, serif;
-  background: linear-gradient(180deg, #fff7d1 0%, #f1d27a 42%, #d4af37 78%, #b38720 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 10px rgba(212, 175, 55, 0.48))
-    drop-shadow(0 0 22px rgba(212, 175, 55, 0.24));
-}
-
-.deen-bg-watermark {
-  font-family: 'Cinzel', 'Outfit', Georgia, serif;
-  color: rgba(243, 216, 139, 0.14);
-  text-shadow:
-    0 0 24px rgba(212, 175, 55, 0.24),
-    0 0 56px rgba(212, 175, 55, 0.12);
+  color: #16834A;
+  letter-spacing: 0.14em;
 }
 
 .tabular-nums {
@@ -74,14 +67,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090B;
+  background: #F5F5F5;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(17, 17, 17, 0.18);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(225, 29, 72, 0.55);
+  background: rgba(214, 40, 40, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

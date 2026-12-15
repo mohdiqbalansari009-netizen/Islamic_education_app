@@ -7,25 +7,25 @@ import {
   isGeminiConfigured,
   logGeminiHandlerError,
   parseModelJson,
-} from './geminiService';
+} from './geminiService.ts';
 import {
   fetchOfficialPublicYouTubeData,
   isYouTubeApiConfigured,
   parseYouTubeUrl,
-} from './youtubeService';
+} from './youtubeService.ts';
 import {
   buildDemoContentResponse,
   buildDemoGrowthResponse,
   buildDemoIslamicResponse,
   buildDemoSeoResponse,
-} from './demoMode';
+} from './demoMode.ts';
 import {
   BILINGUAL_LANG_PACK_SCHEMA,
   detectIslamicTopicProfile,
   normalizeBilingualPack,
   normalizeShortsOptimization,
   SHORTS_OPTIMIZATION_SCHEMA,
-} from './videoSeoHandler';
+} from './videoSeoHandler.ts';
 
 export interface HandlerResult {
   status: number;
@@ -62,6 +62,7 @@ export function handleHealth(): HandlerResult {
         '/api/islamic',
         '/api/shorts-story',
         '/api/video-seo',
+        '/api/voiceover',
       ],
     },
   };

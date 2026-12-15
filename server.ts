@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -8,15 +8,16 @@ import {
   handleHealth,
   handleIslamic,
   handleSeo,
-} from './server/handlers';
-import { handleShortsStory } from './server/shortsHandler';
-import { handleVideoSeo } from './server/videoSeoHandler';
+} from './server/handlers.ts';
+import { handleShortsStory } from './server/shortsHandler.ts';
+import { handleVideoSeo } from './server/videoSeoHandler.ts';
+import { handleVoiceover } from './server/voiceoverHandler.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 
 // Ensure static media assets (images & HD videos) always carry CORS headers for Canvas/MP4 export
 app.use((req, res, next) => {
@@ -72,6 +73,11 @@ app.post('/api/shorts-story', async (req, res) => {
 
 app.post('/api/video-seo', async (req, res) => {
   const result = await handleVideoSeo(req.body);
+  res.status(result.status).json(result.body);
+});
+
+app.post('/api/voiceover', async (req, res) => {
+  const result = await handleVoiceover(req.body);
   res.status(result.status).json(result.body);
 });
 

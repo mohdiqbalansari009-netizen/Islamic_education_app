@@ -5,10 +5,13 @@ import {
   AnimatedShortStory,
   UserUploadedMedia,
 } from '../types';
-import { renderOfflineShortsAudioMix } from './shortsAudioEngine';
 import {
-  getSceneDurationSec,
-  getStoryDurationSec,
+  renderOfflineShortsAudioMix,
+  VoiceoverMixOptions,
+} from './shortsAudioEngine';
+import {
+  getSceneSliceAtTime,
+  getStoryTimeline,
   isVideoMedia,
   LoadedVisualMap,
   prepareExportSafeVisuals,
@@ -65,7 +68,7 @@ function buildSafeFilename(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 36);
-  return `${prefix}-${width}x${height}-${durationSec}s-${slug || contentMode}.${ext}`;
+  return `${prefix}-${width}x${height}-${Math.round(durationSec)}s-${slug || contentMode}.${ext}`;
 }
 
 async function selectSupportedAvcCodec(
@@ -80,13 +83,14 @@ async function selectSupportedAvcCodec(
     'avc1.42002a', // Baseline Profile Level 4.2
     'avc1.42E01E', // Baseline fallback
   ];
+  const targetBitrate = width > height ? 10_000_000 : 8_000_000;
   for (const codec of candidates) {
     try {
       const support = await VideoEncoder.isConfigSupported({
         codec,
         width,
         height,
-        bitrate: 6_000_000,
+        bitrate: targetBitrate,
         framerate: EXPORT_FPS,
       });
       if (support.supported) return codec;
@@ -97,24 +101,38 @@ async function selectSupportedAvcCodec(
   return null;
 }
 
-async function isAacAudioSupported(): Promise<boolean> {
-  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
-    return false;
-  }
-  try {
-    const support = await AudioEncoder.isConfigSupported({
-      codec: 'mp4a.40.2',
-      sampleRate: 48000,
-      numberOfChannels: 2,
-      bitrate: 128_000,
-    });
-    return Boolean(support.supported);
-  } catch {
-    return false;
-  }
+interface SelectedAudioCodec {
+  webcodecs: 'mp4a.40.2' | 'opus';
+  muxer: 'aac' | 'opus';
 }
 
-async function encodeAudioBufferToAac(
+async function selectSupportedAudioCodec(): Promise<SelectedAudioCodec | null> {
+  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
+    return null;
+  }
+  const candidates: SelectedAudioCodec[] = [
+    { webcodecs: 'mp4a.40.2', muxer: 'aac' },
+    { webcodecs: 'opus', muxer: 'opus' },
+  ];
+  for (const candidate of candidates) {
+    try {
+      const support = await AudioEncoder.isConfigSupported({
+        codec: candidate.webcodecs,
+        sampleRate: 48000,
+        numberOfChannels: 2,
+        bitrate: 128_000,
+      });
+      if (support.supported) {
+        return candidate;
+      }
+    } catch {
+      // try next codec
+    }
+  }
+  return null;
+}
+
+async function encodeAudioBufferForMp4(
   audioBuffer: AudioBuffer,
   audioEncoder: AudioEncoder,
   signal?: AbortSignal
@@ -122,7 +140,8 @@ async function encodeAudioBufferToAac(
   const sampleRate = audioBuffer.sampleRate;
   const numberOfChannels = audioBuffer.numberOfChannels;
   const totalFrames = audioBuffer.length;
-  const chunkFrames = 4800; // 100ms chunks
+  // 960 samples @ 48kHz = 20ms exact Opus frame boundary (also works cleanly for AAC)
+  const chunkFrames = 960;
 
   const ch0 = audioBuffer.getChannelData(0);
   const ch1 = numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
@@ -148,7 +167,7 @@ async function encodeAudioBufferToAac(
     audioEncoder.encode(audioData);
     audioData.close();
 
-    if (offset % (chunkFrames * 20) === 0) {
+    if (offset % (chunkFrames * 60) === 0) {
       await new Promise((r) => setTimeout(r, 0));
     }
   }
@@ -160,6 +179,7 @@ async function exportWithWebCodecsMp4(params: {
   aspectRatio: AnimatedAspectRatio;
   musicEnabled: boolean;
   musicVolume: number;
+  voiceover?: VoiceoverMixOptions;
   avcCodec: string;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
@@ -170,31 +190,42 @@ async function exportWithWebCodecsMp4(params: {
     aspectRatio,
     musicEnabled,
     musicVolume,
+    voiceover,
     avcCodec,
     signal,
     onProgress,
   } = params;
 
   const { width, height, label: dimLabel } = getExportDimensions(aspectRatio);
-  const totalDurationSec = getStoryDurationSec(story);
+  const timeline = getStoryTimeline(story, voiceover);
+  const totalDurationSec = timeline.totalDurationSec;
+  const hasVoiceTracks = Boolean(
+    voiceover?.enabled && voiceover.tracks && Object.keys(voiceover.tracks).length > 0
+  );
+  const wantsAudio =
+    (hasVoiceTracks && (voiceover?.volume ?? 0.92) > 0.005) ||
+    (musicEnabled && musicVolume > 0.005);
 
   onProgress({
     stage: 'audio',
     percent: 4,
-    label: musicEnabled
-      ? `Preparing soft background music (${totalDurationSec}s)...`
-      : `Preparing silent video track (${totalDurationSec}s)...`,
+    label: hasVoiceTracks
+      ? `Mixing AI voiceover & soft background music (${totalDurationSec.toFixed(1)}s)...`
+      : musicEnabled
+        ? `Preparing soft background music (${totalDurationSec.toFixed(1)}s)...`
+        : `Preparing video track (${totalDurationSec.toFixed(1)}s)...`,
   });
 
-  const aacSupported = await isAacAudioSupported();
-  const mixedAudio = aacSupported
+  const audioCodec = wantsAudio ? await selectSupportedAudioCodec() : null;
+  const mixedAudio = audioCodec
     ? await renderOfflineShortsAudioMix({
         story,
         musicEnabled,
         musicVolume,
+        voiceover,
       })
     : null;
-  const includeAudio = Boolean(aacSupported && mixedAudio);
+  const includeAudio = Boolean(audioCodec && mixedAudio);
 
   if (signal?.aborted) {
     throw new Error('Export cancelled.');
@@ -208,13 +239,14 @@ async function exportWithWebCodecsMp4(params: {
       width,
       height,
     },
-    audio: includeAudio
-      ? {
-          codec: 'aac',
-          numberOfChannels: 2,
-          sampleRate: 48000,
-        }
-      : undefined,
+    audio:
+      includeAudio && audioCodec
+        ? {
+            codec: audioCodec.muxer,
+            numberOfChannels: 2,
+            sampleRate: 48000,
+          }
+        : undefined,
     fastStart: 'in-memory',
     firstTimestampBehavior: 'offset',
   });
@@ -227,17 +259,18 @@ async function exportWithWebCodecsMp4(params: {
     },
   });
 
+  const targetBitrate = width > height ? 10_000_000 : 8_000_000;
   videoEncoder.configure({
     codec: avcCodec,
     width,
     height,
-    bitrate: 6_000_000,
+    bitrate: targetBitrate,
     framerate: EXPORT_FPS,
     avc: { format: 'avc' },
   });
 
   let audioEncoder: AudioEncoder | null = null;
-  if (includeAudio && mixedAudio) {
+  if (includeAudio && mixedAudio && audioCodec) {
     audioEncoder = new AudioEncoder({
       output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
       error: (err) => {
@@ -245,7 +278,7 @@ async function exportWithWebCodecsMp4(params: {
       },
     });
     audioEncoder.configure({
-      codec: 'mp4a.40.2',
+      codec: audioCodec.webcodecs,
       sampleRate: 48000,
       numberOfChannels: 2,
       bitrate: 128_000,
@@ -260,9 +293,8 @@ async function exportWithWebCodecsMp4(params: {
     throw new Error(`Could not initialize ${width}×${height} Canvas context.`);
   }
 
-  const totalFrames = totalDurationSec * EXPORT_FPS;
+  const totalFrames = Math.max(EXPORT_FPS, Math.round(totalDurationSec * EXPORT_FPS));
   const frameDurationUs = Math.round(1_000_000 / EXPORT_FPS);
-  const sceneDur = getSceneDurationSec(story);
 
   // Pause all background videos before deterministic frame-by-frame seeking
   for (const media of Object.values(imageMap)) {
@@ -281,7 +313,8 @@ async function exportWithWebCodecsMp4(params: {
       if (encoderError) throw encoderError;
 
       const timeSec = frameIdx / EXPORT_FPS;
-      const sceneIdx = Math.min(story.scenes.length - 1, Math.floor(timeSec / sceneDur));
+      const { slice } = getSceneSliceAtTime(story, timeSec, voiceover);
+      const sceneIdx = slice ? slice.sceneIndex : 0;
       const sceneChanged = sceneIdx !== lastSceneIdx;
       const activeScene = story.scenes[sceneIdx];
       const activeMedia = activeScene
@@ -292,24 +325,27 @@ async function exportWithWebCodecsMp4(params: {
       // On scene entry, ensure outgoing transition video has its final frame ready once
       if (sceneChanged && sceneIdx > 0) {
         const prevScene = story.scenes[sceneIdx - 1];
+        const prevSlice = timeline.slices[sceneIdx - 1];
         const prevMedia = prevScene
           ? imageMap[prevScene.customMediaId || prevScene.visualKey] ||
             imageMap[prevScene.visualKey]
           : undefined;
         if (isVideoMedia(prevMedia) && prevMedia !== activeMedia) {
-          await seekVideoToTime(prevMedia, Math.max(0, sceneIdx * sceneDur - 1 / EXPORT_FPS));
+          await seekVideoToTime(
+            prevMedia,
+            Math.max(0, (prevSlice?.endSec ?? timeSec) - 1 / EXPORT_FPS)
+          );
         }
       }
 
-      // Seek active video on scene change and every 3rd frame (10fps video updates + 30fps smooth Ken Burns)
-      // This prevents long-GOP H.264 decoder stalls while keeping motion fluid & every frame guaranteed decoded
-      if (isVideoMedia(activeMedia) && (sceneChanged || frameIdx % 3 === 0)) {
+      // Seek active video on scene change and every 5th frame (paired with 30fps canvas camera motion for fast, smooth MP4 export)
+      if (isVideoMedia(activeMedia) && (sceneChanged || frameIdx % 5 === 0)) {
         await seekVideoToTime(activeMedia, timeSec);
       }
 
       lastSceneIdx = sceneIdx;
 
-      renderAnimatedShortFrame(ctx, width, height, story, imageMap, timeSec);
+      renderAnimatedShortFrame(ctx, width, height, story, imageMap, timeSec, voiceover);
 
       const frame = new VideoFrame(canvas, {
         timestamp: frameIdx * frameDurationUs,
@@ -338,9 +374,11 @@ async function exportWithWebCodecsMp4(params: {
       onProgress({
         stage: 'muxing',
         percent: 90,
-        label: `Encoding background music (${totalDurationSec}s)...`,
+        label: hasVoiceTracks
+          ? `Encoding AI voiceover & music (${totalDurationSec.toFixed(1)}s)...`
+          : `Encoding background music (${totalDurationSec.toFixed(1)}s)...`,
       });
-      await encodeAudioBufferToAac(mixedAudio, audioEncoder, signal);
+      await encodeAudioBufferForMp4(mixedAudio, audioEncoder, signal);
       await audioEncoder.flush();
       audioEncoder.close();
       audioEncoder = null;
@@ -381,7 +419,7 @@ async function exportWithWebCodecsMp4(params: {
       width,
       height,
       durationSec: totalDurationSec,
-      hasAudio: includeAudio && musicEnabled && musicVolume > 0,
+      hasAudio: includeAudio && wantsAudio,
       engine: 'webcodecs_mp4',
     };
   } catch (err) {
@@ -405,6 +443,7 @@ async function exportWithMediaRecorderFallback(params: {
   aspectRatio: AnimatedAspectRatio;
   musicEnabled: boolean;
   musicVolume: number;
+  voiceover?: VoiceoverMixOptions;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
@@ -414,6 +453,7 @@ async function exportWithMediaRecorderFallback(params: {
     aspectRatio,
     musicEnabled,
     musicVolume,
+    voiceover,
     signal,
     onProgress,
   } = params;
@@ -423,7 +463,13 @@ async function exportWithMediaRecorderFallback(params: {
   }
 
   const { width, height, label: dimLabel } = getExportDimensions(aspectRatio);
-  const totalDurationSec = getStoryDurationSec(story);
+  const totalDurationSec = getStoryTimeline(story, voiceover).totalDurationSec;
+  const hasVoiceTracks = Boolean(
+    voiceover?.enabled && voiceover.tracks && Object.keys(voiceover.tracks).length > 0
+  );
+  const wantsAudio =
+    (hasVoiceTracks && (voiceover?.volume ?? 0.92) > 0.005) ||
+    (musicEnabled && musicVolume > 0.005);
 
   const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
   const webmCandidates = [
@@ -477,24 +523,27 @@ async function exportWithMediaRecorderFallback(params: {
       await seekVideoToTime(firstMedia, 0);
     }
   }
-  renderAnimatedShortFrame(ctx, width, height, story, imageMap, 0);
+  renderAnimatedShortFrame(ctx, width, height, story, imageMap, 0, voiceover);
 
   const videoStream = canvas.captureStream(EXPORT_FPS);
   const combinedTracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
 
   let audioCtx: AudioContext | null = null;
   let hasAudio = false;
-  const mixedAudio = await renderOfflineShortsAudioMix({
-    story,
-    musicEnabled,
-    musicVolume,
-  });
+  const mixedAudio = wantsAudio
+    ? await renderOfflineShortsAudioMix({
+        story,
+        musicEnabled,
+        musicVolume,
+        voiceover,
+      })
+    : null;
 
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
 
-  if (mixedAudio && AudioCtx && musicEnabled && musicVolume > 0) {
+  if (mixedAudio && AudioCtx && wantsAudio) {
     audioCtx = new AudioCtx();
     const dest = audioCtx.createMediaStreamDestination();
     const src = audioCtx.createBufferSource();
@@ -509,7 +558,7 @@ async function exportWithMediaRecorderFallback(params: {
   const chunks: BlobPart[] = [];
   const recorder = new MediaRecorder(stream, {
     mimeType: selectedMime,
-    videoBitsPerSecond: 5_500_000,
+    videoBitsPerSecond: 6_500_000,
   });
 
   recorder.ondataavailable = (e) => {
@@ -538,18 +587,26 @@ async function exportWithMediaRecorderFallback(params: {
       }
       const elapsedSec = (performance.now() - startedAt) / 1000;
       if (elapsedSec >= totalDurationSec) {
-        syncStoryVideoElements(story, imageMap, totalDurationSec - 0.01, false);
-        renderAnimatedShortFrame(ctx!, width, height, story, imageMap, totalDurationSec - 0.01);
+        syncStoryVideoElements(story, imageMap, totalDurationSec - 0.01, false, voiceover);
+        renderAnimatedShortFrame(
+          ctx!,
+          width,
+          height,
+          story,
+          imageMap,
+          totalDurationSec - 0.01,
+          voiceover
+        );
         resolve();
         return;
       }
-      syncStoryVideoElements(story, imageMap, elapsedSec, true);
-      renderAnimatedShortFrame(ctx!, width, height, story, imageMap, elapsedSec);
+      syncStoryVideoElements(story, imageMap, elapsedSec, true, voiceover);
+      renderAnimatedShortFrame(ctx!, width, height, story, imageMap, elapsedSec, voiceover);
       const pct = Math.min(98, Math.round((elapsedSec / totalDurationSec) * 98));
       onProgress({
         stage: 'fallback',
         percent: pct,
-        label: `Recording ${dimLabel} (${elapsedSec.toFixed(1)}s / ${totalDurationSec}.0s)`,
+        label: `Recording ${dimLabel} (${elapsedSec.toFixed(1)}s / ${totalDurationSec.toFixed(1)}s)`,
       });
       requestAnimationFrame(step);
     }
@@ -608,8 +665,8 @@ async function ensureExportFontsLoaded(): Promise<void> {
 
 /**
  * Exports a real, playable 1080×1920 (9:16 Shorts) OR 1920×1080 (16:9 Long Video)
- * MP4 containing all animated visuals, bilingual Hindi + Urdu Nastaliq text animations,
- * Islamic patterns, transitions, and soft background music ONLY (ZERO voiceover!).
+ * MP4 containing all animated visuals, bilingual Hindi + Urdu Nastaliq subtitles,
+ * synchronized line-by-line highlights, transitions, optional AI voiceover, and soft background music.
  */
 export async function exportAnimatedShortMp4(params: {
   story: AnimatedShortStory;
@@ -618,6 +675,7 @@ export async function exportAnimatedShortMp4(params: {
   aspectRatio?: AnimatedAspectRatio;
   musicEnabled: boolean;
   musicVolume: number;
+  voiceover?: VoiceoverMixOptions;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
@@ -652,9 +710,20 @@ export async function exportAnimatedShortMp4(params: {
     throw new Error('Export cancelled.');
   }
 
-  // Prefer the freshly baked, untainted export-safe bitmaps & RAM-cached videos
+  // Never silently export blank or poor-quality substitute backgrounds if a required visual failed
+  if (prepared.failedAssets.length > 0) {
+    prepared.cleanup();
+    const failedSummary = prepared.failedAssets
+      .slice(0, 3)
+      .map((a) => `${a.label} (${a.reason})`)
+      .join('; ');
+    throw new Error(
+      `Export stopped: ${prepared.failedAssets.length} required HD background visual(s) could not be loaded: ${failedSummary}. Please retry or swap the scene background.`
+    );
+  }
+
+  // Use ONLY the freshly verified, untainted export-safe bitmaps & RAM-cached 1080p videos
   const exportImageMap: LoadedVisualMap = {
-    ...params.imageMap,
     ...prepared.mediaMap,
   };
 

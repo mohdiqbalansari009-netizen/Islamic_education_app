@@ -1,11 +1,21 @@
-import { GenerateContentParameters, GenerateContentResponse, GoogleGenAI } from '@google/genai';
+import {
+  type GenerateContentParameters,
+  type GenerateContentResponse,
+  GoogleGenAI,
+} from '@google/genai';
 
 export const GEMINI_MODEL_NAME = 'gemini-4-hydrogen';
 export const GEMINI_FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
+export const GEMINI_TTS_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
+export const GEMINI_TTS_FALLBACK_MODEL_NAME = 'gemini-3.8-flash-tts';
 
 // Brief cooldown when primary model hits a daily 429 quota limit so follow-up
 // requests go straight to the free-tier fallback model without extra latency.
 let primaryQuotaExhaustedUntil = 0;
+
+// Module-scope TTS client using v1beta (required for speechMetadata & speechConfig in @google/genai >= 3.0)
+let cachedTtsAi: GoogleGenAI | null = null;
+let cachedTtsApiKey = '';
 
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -24,6 +34,26 @@ export function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+export function getGeminiTtsClient(): GoogleGenAI | null {
+  if (!isGeminiConfigured()) {
+    return null;
+  }
+  const key = process.env.GEMINI_API_KEY!.trim();
+  if (!cachedTtsAi || cachedTtsApiKey !== key) {
+    cachedTtsApiKey = key;
+    cachedTtsAi = new GoogleGenAI({
+      apiKey: key,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return cachedTtsAi;
 }
 
 

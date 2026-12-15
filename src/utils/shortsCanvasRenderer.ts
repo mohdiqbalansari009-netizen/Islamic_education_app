@@ -4,13 +4,35 @@ import {
   AnimatedShortScene,
   AnimatedShortStory,
   AnimatedVisualKey,
+  FailedVisualAsset,
   GoldenLightPreset,
+  SceneVoiceoverTrack,
   UserUploadedMedia,
 } from '../types';
+
+const MIN_CATALOG_WIDTH = 640;
+const MIN_CATALOG_HEIGHT = 360;
 
 export const DEFAULT_STORY_SCENE_DURATION_SEC = 5;
 export const DEFAULT_QUOTE_SCENE_DURATION_SEC = 6;
 export const TRANSITION_DURATION_SEC = 0.72;
+export const VOICEOVER_LEAD_IN_SEC = 0.35;
+export const VOICEOVER_TAIL_PAUSE_SEC = 0.45;
+
+export interface SceneTimelineSlice {
+  sceneIndex: number;
+  sceneNumber: number;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  voiceTrack?: SceneVoiceoverTrack;
+}
+
+export interface VoiceoverPlaybackOptions {
+  enabled: boolean;
+  tracks?: Record<number, SceneVoiceoverTrack>;
+  speed?: number;
+}
 
 export function getSceneDurationSec(story: AnimatedShortStory | null | undefined): number {
   if (!story) return DEFAULT_STORY_SCENE_DURATION_SEC;
@@ -22,11 +44,110 @@ export function getSceneDurationSec(story: AnimatedShortStory | null | undefined
     : DEFAULT_STORY_SCENE_DURATION_SEC;
 }
 
-export function getStoryDurationSec(story: AnimatedShortStory | null | undefined): number {
+export function clampVoiceSpeed(speed?: number): number {
+  if (typeof speed !== 'number' || !Number.isFinite(speed)) return 1.0;
+  return Math.max(0.75, Math.min(1.35, speed));
+}
+
+export function getStoryTimeline(
+  story: AnimatedShortStory | null | undefined,
+  voiceover?: VoiceoverPlaybackOptions
+): { slices: SceneTimelineSlice[]; totalDurationSec: number; voiceSynced: boolean } {
   if (!story || !Array.isArray(story.scenes) || story.scenes.length === 0) {
-    return 20;
+    return { slices: [], totalDurationSec: 20, voiceSynced: false };
   }
-  return story.scenes.length * getSceneDurationSec(story);
+
+  const baseDur = getSceneDurationSec(story);
+  const speed = clampVoiceSpeed(voiceover?.speed);
+  const tracks = voiceover?.enabled ? voiceover.tracks : undefined;
+  const hasAnyVoice = Boolean(tracks && Object.keys(tracks).length > 0);
+
+  let cursor = 0;
+  const slices: SceneTimelineSlice[] = story.scenes.map((scene, idx) => {
+    const track = hasAnyVoice ? tracks?.[scene.sceneNumber] : undefined;
+    const durationSec =
+      track && track.durationSec > 0.2
+        ? Math.max(
+            3.2,
+            Number((VOICEOVER_LEAD_IN_SEC + track.durationSec / speed + VOICEOVER_TAIL_PAUSE_SEC).toFixed(2))
+          )
+        : baseDur;
+    const startSec = Number(cursor.toFixed(3));
+    const endSec = Number((cursor + durationSec).toFixed(3));
+    cursor = endSec;
+    return {
+      sceneIndex: idx,
+      sceneNumber: scene.sceneNumber,
+      startSec,
+      endSec,
+      durationSec,
+      voiceTrack: track,
+    };
+  });
+
+  return {
+    slices,
+    totalDurationSec: Number(cursor.toFixed(2)),
+    voiceSynced: hasAnyVoice,
+  };
+}
+
+export function getSceneSliceAtTime(
+  story: AnimatedShortStory | null | undefined,
+  timeSec: number,
+  voiceover?: VoiceoverPlaybackOptions
+): { slice: SceneTimelineSlice | null; totalDurationSec: number; localTimeSec: number } {
+  const { slices, totalDurationSec } = getStoryTimeline(story, voiceover);
+  if (slices.length === 0) {
+    return { slice: null, totalDurationSec, localTimeSec: 0 };
+  }
+  const clamped = Math.max(0, Math.min(totalDurationSec - 0.001, timeSec));
+  for (const slice of slices) {
+    if (clamped < slice.endSec) {
+      return {
+        slice,
+        totalDurationSec,
+        localTimeSec: Math.max(0, clamped - slice.startSec),
+      };
+    }
+  }
+  const last = slices[slices.length - 1];
+  return {
+    slice: last,
+    totalDurationSec,
+    localTimeSec: Math.max(0, clamped - last.startSec),
+  };
+}
+
+export function getStoryDurationSec(
+  story: AnimatedShortStory | null | undefined,
+  voiceover?: VoiceoverPlaybackOptions
+): number {
+  return getStoryTimeline(story, voiceover).totalDurationSec;
+}
+
+export function getActiveSpokenLineIndex(
+  track: SceneVoiceoverTrack | undefined,
+  sceneLocalTimeSec: number,
+  voiceSpeed = 1.0
+): { lineIndex: number; lineProgress: number } {
+  if (!track || !track.lines || track.lines.length === 0) {
+    return { lineIndex: -1, lineProgress: 0 };
+  }
+  const speed = clampVoiceSpeed(voiceSpeed);
+  const voiceElapsed = (sceneLocalTimeSec - VOICEOVER_LEAD_IN_SEC) * speed;
+  if (voiceElapsed <= 0) {
+    return { lineIndex: 0, lineProgress: 0 };
+  }
+  for (let i = 0; i < track.lines.length; i++) {
+    const line = track.lines[i];
+    if (voiceElapsed <= line.endSec || i === track.lines.length - 1) {
+      const span = Math.max(0.15, line.endSec - line.startSec);
+      const prog = Math.max(0, Math.min(1, (voiceElapsed - line.startSec) / span));
+      return { lineIndex: i, lineProgress: prog };
+    }
+  }
+  return { lineIndex: track.lines.length - 1, lineProgress: 1 };
 }
 
 export type LoadedMediaItem = HTMLImageElement | HTMLVideoElement | HTMLCanvasElement;
@@ -119,7 +240,7 @@ function bakeImageToUntaintedCanvas(img: HTMLImageElement): HTMLCanvasElement | 
   const natH = img.naturalHeight || img.height;
   if (!natW || !natH) return null;
 
-  // Preserve full HD / 4K clarity while bounding extreme uploads cleanly for mobile RAM
+  // Supersample at 2560px (2x+ native 1080p even with cinema zoom) for crisp sharpness & fast mobile/desktop MP4 export
   const maxDim = 2560;
   const scale = Math.min(1, maxDim / Math.max(natW, natH));
   const targetW = Math.max(1, Math.round(natW * scale));
@@ -380,27 +501,64 @@ export async function preloadSingleCustomMedia(
   return loadSingleImage(media.src);
 }
 
-export async function preloadStoryVisuals(
+export interface PreloadVisualsReport {
+  mediaMap: LoadedVisualMap;
+  failedAssets: FailedVisualAsset[];
+}
+
+export async function preloadStoryVisualsWithReport(
   visualKeys: AnimatedVisualKey[],
   customMediaList: UserUploadedMedia[] = []
-): Promise<LoadedVisualMap> {
+): Promise<PreloadVisualsReport> {
   const uniqueKeys = Array.from(new Set(visualKeys));
-  const map: LoadedVisualMap = {};
+  const mediaMap: LoadedVisualMap = {};
+  const failedAssets: FailedVisualAsset[] = [];
 
   await Promise.all(
     uniqueKeys.map(async (key) => {
-      const asset = ANIMATED_VISUAL_CATALOG[key] || ANIMATED_VISUAL_CATALOG.makkah_kaaba_night;
+      const asset = ANIMATED_VISUAL_CATALOG[key];
+      if (!asset) {
+        failedAssets.push({
+          key,
+          label: key,
+          src: '',
+          reason: 'Visual key not found in catalog.',
+        });
+        return;
+      }
       if (asset.mediaType === 'video') {
         const [videoItem, posterItem] = await Promise.all([
           loadSingleVideo(asset.src, asset.posterSrc),
           asset.posterSrc ? loadSingleImage(asset.posterSrc) : Promise.resolve(null),
         ]);
-        if (posterItem) map[getPosterFallbackKey(key)] = posterItem;
-        if (videoItem) map[key] = videoItem;
-        else if (posterItem) map[key] = posterItem;
+        if (posterItem) mediaMap[getPosterFallbackKey(key)] = posterItem;
+        const chosen = videoItem || posterItem;
+        const dim = getMediaDimensions(chosen || undefined);
+        if (chosen && dim.width >= MIN_CATALOG_WIDTH && dim.height >= MIN_CATALOG_HEIGHT) {
+          mediaMap[key] = chosen;
+        } else {
+          failedAssets.push({
+            key,
+            label: asset.label.en,
+            src: asset.src,
+            reason: 'Could not load HD video clip or poster at required resolution.',
+          });
+        }
       } else {
         const imgItem = await loadSingleImage(asset.src);
-        if (imgItem) map[key] = imgItem;
+        const dim = getMediaDimensions(imgItem || undefined);
+        if (imgItem && dim.width >= MIN_CATALOG_WIDTH && dim.height >= MIN_CATALOG_HEIGHT) {
+          mediaMap[key] = imgItem;
+        } else {
+          failedAssets.push({
+            key,
+            label: asset.label.en,
+            src: asset.src,
+            reason: imgItem
+              ? `Source resolution (${dim.width}×${dim.height}) is below HD quality standard.`
+              : 'Could not load HD background photograph.',
+          });
+        }
       }
     })
   );
@@ -408,11 +566,28 @@ export async function preloadStoryVisuals(
   await Promise.all(
     customMediaList.map(async (custom) => {
       const item = await preloadSingleCustomMedia(custom);
-      if (item) map[custom.id] = item;
+      if (item) {
+        mediaMap[custom.id] = item;
+      } else {
+        failedAssets.push({
+          key: custom.id,
+          label: custom.name,
+          src: custom.src,
+          reason: 'Uploaded media file could not be decoded.',
+        });
+      }
     })
   );
 
-  return map;
+  return { mediaMap, failedAssets };
+}
+
+export async function preloadStoryVisuals(
+  visualKeys: AnimatedVisualKey[],
+  customMediaList: UserUploadedMedia[] = []
+): Promise<LoadedVisualMap> {
+  const { mediaMap } = await preloadStoryVisualsWithReport(visualKeys, customMediaList);
+  return mediaMap;
 }
 
 export interface PreparedExportVisuals {
@@ -420,12 +595,14 @@ export interface PreparedExportVisuals {
   cleanup: () => void;
   totalAssets: number;
   readyAssets: number;
+  failedAssets: FailedVisualAsset[];
 }
 
 /**
- * Prepares 100% export-safe, decoded, untainted Canvas bitmaps & RAM-cached Blob videos
- * for EVERY scene before frame 0 of MP4 encoding begins. Also preloads 4K poster fallbacks
- * and a guaranteed Makkah Kaaba fallback so no exported frame can ever render blank.
+ * Prepares 100% export-safe, decoded, untainted Canvas bitmaps & RAM-cached 1080p Blob videos
+ * for EVERY scene before frame 0 of MP4 encoding begins.
+ * Reports any asset that fails to load or fails minimum quality checks instead of silently
+ * substituting an unrelated or low-resolution fallback image.
  */
 export async function prepareExportSafeVisuals(
   story: AnimatedShortStory,
@@ -434,6 +611,7 @@ export async function prepareExportSafeVisuals(
 ): Promise<PreparedExportVisuals> {
   const cleanupUrls: string[] = [];
   const mediaMap: LoadedVisualMap = {};
+  const failedAssets: FailedVisualAsset[] = [];
 
   const uniqueVisualKeys = Array.from(new Set(story.scenes.map((s) => s.visualKey)));
   const referencedCustomIds = new Set(
@@ -441,7 +619,7 @@ export async function prepareExportSafeVisuals(
   );
   const activeCustomMedia = customMediaList.filter((m) => referencedCustomIds.has(m.id));
 
-  const totalTasks = uniqueVisualKeys.length + activeCustomMedia.length + 1;
+  const totalTasks = Math.max(1, uniqueVisualKeys.length + activeCustomMedia.length);
   let completedTasks = 0;
   let readyAssets = 0;
   const tick = () => {
@@ -449,17 +627,21 @@ export async function prepareExportSafeVisuals(
     onAssetProgress?.(completedTasks, totalTasks);
   };
 
-  // Always guarantee an untainted 4K Makkah Kaaba fallback bitmap in memory
-  const defaultFallback = await loadExportSafeImage(ANIMATED_VISUAL_CATALOG.makkah_kaaba_night.src);
-  if (defaultFallback) {
-    mediaMap[DEFAULT_FALLBACK_KEY] = defaultFallback;
-  }
-  tick();
-
-  // Load all catalog visual keys (both video + 4K poster fallback, or 4K image baked to canvas)
+  // Load all catalog visual keys (both 1080p video + HD poster, or HD photo baked to untainted canvas)
   await Promise.all(
     uniqueVisualKeys.map(async (key) => {
-      const asset = ANIMATED_VISUAL_CATALOG[key] || ANIMATED_VISUAL_CATALOG.makkah_kaaba_night;
+      const asset = ANIMATED_VISUAL_CATALOG[key];
+      if (!asset) {
+        failedAssets.push({
+          key,
+          label: key,
+          src: '',
+          reason: 'Unknown visual key referenced by scene.',
+        });
+        tick();
+        return;
+      }
+
       if (asset.mediaType === 'video') {
         const [posterCanvas, videoEl] = await Promise.all([
           asset.posterSrc ? loadExportSafeImage(asset.posterSrc) : Promise.resolve(null),
@@ -468,23 +650,39 @@ export async function prepareExportSafeVisuals(
         if (posterCanvas) {
           mediaMap[getPosterFallbackKey(key)] = posterCanvas;
         }
-        if (videoEl) {
+        if (videoEl && videoEl.videoWidth >= MIN_CATALOG_WIDTH && videoEl.videoHeight >= MIN_CATALOG_HEIGHT) {
           mediaMap[key] = videoEl;
           readyAssets += 1;
-        } else if (posterCanvas) {
-          // Seamless 4K poster fallback if browser cannot decode MP4 video element
+        } else if (
+          posterCanvas &&
+          posterCanvas.width >= MIN_CATALOG_WIDTH &&
+          posterCanvas.height >= MIN_CATALOG_HEIGHT
+        ) {
+          // Browser cannot hardware-decode this MP4 clip for canvas export; use its verified matching HD poster
           mediaMap[key] = posterCanvas;
           readyAssets += 1;
-        } else if (defaultFallback) {
-          mediaMap[key] = defaultFallback;
+        } else {
+          failedAssets.push({
+            key,
+            label: asset.label.en,
+            src: asset.src,
+            reason: 'Failed to decode 1080p video clip and its matching HD poster for export.',
+          });
         }
       } else {
         const baked = await loadExportSafeImage(asset.src);
-        if (baked) {
+        if (baked && baked.width >= MIN_CATALOG_WIDTH && baked.height >= MIN_CATALOG_HEIGHT) {
           mediaMap[key] = baked;
           readyAssets += 1;
-        } else if (defaultFallback) {
-          mediaMap[key] = defaultFallback;
+        } else {
+          failedAssets.push({
+            key,
+            label: asset.label.en,
+            src: asset.src,
+            reason: baked
+              ? `Image resolution (${baked.width}×${baked.height}) is below HD export standard.`
+              : 'Failed to load export-safe HD photograph (network or CORS error).',
+          });
         }
       }
       tick();
@@ -499,12 +697,26 @@ export async function prepareExportSafeVisuals(
         if (videoEl) {
           mediaMap[custom.id] = videoEl;
           readyAssets += 1;
+        } else {
+          failedAssets.push({
+            key: custom.id,
+            label: custom.name,
+            src: custom.src,
+            reason: 'Uploaded video could not be decoded for MP4 export.',
+          });
         }
       } else {
         const baked = await loadExportSafeImage(custom.src);
         if (baked) {
           mediaMap[custom.id] = baked;
           readyAssets += 1;
+        } else {
+          failedAssets.push({
+            key: custom.id,
+            label: custom.name,
+            src: custom.src,
+            reason: 'Uploaded photo could not be decoded for MP4 export.',
+          });
         }
       }
       tick();
@@ -537,6 +749,7 @@ export async function prepareExportSafeVisuals(
     cleanup,
     totalAssets: uniqueVisualKeys.length + activeCustomMedia.length,
     readyAssets,
+    failedAssets,
   };
 }
 
@@ -592,14 +805,12 @@ export function syncStoryVideoElements(
   story: AnimatedShortStory | null,
   mediaMap: LoadedVisualMap,
   timeSec: number,
-  isPlaying: boolean
+  isPlaying: boolean,
+  voiceover?: VoiceoverPlaybackOptions
 ) {
   if (!story || story.scenes.length === 0) return;
-  const sceneDur = getSceneDurationSec(story);
-  const sceneIndex = Math.min(
-    story.scenes.length - 1,
-    Math.max(0, Math.floor(timeSec / sceneDur))
-  );
+  const { slice } = getSceneSliceAtTime(story, timeSec, voiceover);
+  const sceneIndex = slice ? slice.sceneIndex : 0;
   const activeScene = story.scenes[sceneIndex];
   const nextScene = story.scenes[Math.min(story.scenes.length - 1, sceneIndex + 1)];
   const activeIds = new Set<string>();
@@ -775,34 +986,40 @@ function drawSceneVisualLayer(
     return;
   }
 
-  // Smooth Ken Burns slow zoom & pan camera movement (subtler on moving HD videos)
+  // Natural cinema-camera choreography (drone aerial, smooth push-in/pull-out, gimbal pan)
+  // Live 1080p MP4 clips already carry embedded 30fps lens drift, so we apply subtle stabilizing parallax
   const baseScale = Math.max(width / srcW, height / srcH);
-  const motionScale = isLiveVideo ? 0.52 : 1.0;
-  let zoom = 1.08;
+  const motionScale = isLiveVideo ? 0.36 : 1.0;
+  let zoom = 1.06;
   let panXRatio = 0;
   let panYRatio = 0;
 
   switch (scene.cameraMotion) {
+    case 'drone_aerial':
+      zoom = 1.04 + (0.14 - eased * 0.11) * motionScale + extraZoom;
+      panXRatio = (-0.055 + eased * 0.11) * motionScale;
+      panYRatio = (-0.022 + eased * 0.044) * motionScale;
+      break;
     case 'zoom_in':
-      zoom = 1.03 + eased * 0.14 * motionScale + extraZoom;
-      panXRatio = (eased - 0.5) * 0.026 * motionScale;
-      panYRatio = (-0.014 + eased * 0.028) * motionScale;
+      zoom = 1.02 + eased * 0.13 * motionScale + extraZoom;
+      panXRatio = (eased - 0.5) * 0.024 * motionScale;
+      panYRatio = (-0.012 + eased * 0.024) * motionScale;
       break;
     case 'pan_right':
-      zoom = 1.08 + 0.08 * motionScale + extraZoom;
-      panXRatio = (-0.06 + eased * 0.12) * motionScale;
-      panYRatio = Math.sin(progress * Math.PI) * 0.012 * motionScale;
+      zoom = 1.07 + 0.07 * motionScale + extraZoom;
+      panXRatio = (-0.055 + eased * 0.11) * motionScale;
+      panYRatio = Math.sin(progress * Math.PI) * 0.01 * motionScale;
       break;
     case 'pan_left':
-      zoom = 1.08 + 0.08 * motionScale + extraZoom;
-      panXRatio = (0.06 - eased * 0.12) * motionScale;
-      panYRatio = -Math.sin(progress * Math.PI) * 0.012 * motionScale;
+      zoom = 1.07 + 0.07 * motionScale + extraZoom;
+      panXRatio = (0.055 - eased * 0.11) * motionScale;
+      panYRatio = -Math.sin(progress * Math.PI) * 0.01 * motionScale;
       break;
     case 'zoom_out_parallax':
     default:
-      zoom = 1.06 + (0.14 - eased * 0.12) * motionScale + extraZoom;
-      panXRatio = (0.5 - eased) * 0.03 * motionScale;
-      panYRatio = (0.018 - eased * 0.03) * motionScale;
+      zoom = 1.05 + (0.13 - eased * 0.11) * motionScale + extraZoom;
+      panXRatio = (0.5 - eased) * 0.028 * motionScale;
+      panYRatio = (0.016 - eased * 0.028) * motionScale;
       break;
   }
 
@@ -842,40 +1059,54 @@ function drawSceneVisualLayer(
     }
   }
 
-  // Subtle emerald-obsidian atmospheric grading
-  ctx.fillStyle = scene.customMediaId ? 'rgba(4, 15, 11, 0.24)' : asset.tint;
+  // Natural DSLR color preservation — light warm-obsidian cinema veil without muddying real colors
+  ctx.fillStyle = scene.customMediaId ? 'rgba(4, 14, 11, 0.18)' : asset.tint;
   ctx.fillRect(0, 0, width, height);
 
   if (isQuotesMode) {
-    // Rich radial vignette so centered golden & white quote typography radiates cleanly
+    // Optical cinema lens vignette: keeps full DSLR clarity in center while framing golden Hindi + Urdu typography
     const radial = ctx.createRadialGradient(
       width / 2,
       height * 0.48,
-      Math.min(width, height) * 0.08,
+      Math.min(width, height) * 0.14,
       width / 2,
       height * 0.5,
-      Math.max(width, height) * 0.72
+      Math.max(width, height) * 0.74
     );
-    radial.addColorStop(0, 'rgba(3, 14, 10, 0.42)');
-    radial.addColorStop(0.55, 'rgba(3, 13, 9, 0.62)');
-    radial.addColorStop(1, 'rgba(2, 9, 7, 0.88)');
+    radial.addColorStop(0, 'rgba(3, 12, 9, 0.24)');
+    radial.addColorStop(0.58, 'rgba(3, 12, 9, 0.46)');
+    radial.addColorStop(1, 'rgba(2, 8, 6, 0.78)');
     ctx.fillStyle = radial;
     ctx.fillRect(0, 0, width, height);
   } else {
     const isLandscape = width > height;
-    const topH = height * (isLandscape ? 0.28 : 0.34);
+    const topH = height * (isLandscape ? 0.24 : 0.28);
     const topShade = ctx.createLinearGradient(0, 0, 0, topH);
-    topShade.addColorStop(0, 'rgba(3, 13, 10, 0.80)');
-    topShade.addColorStop(0.55, 'rgba(3, 13, 10, 0.28)');
-    topShade.addColorStop(1, 'rgba(3, 13, 10, 0)');
+    topShade.addColorStop(0, 'rgba(3, 12, 9, 0.72)');
+    topShade.addColorStop(0.55, 'rgba(3, 12, 9, 0.22)');
+    topShade.addColorStop(1, 'rgba(3, 12, 9, 0)');
     ctx.fillStyle = topShade;
     ctx.fillRect(0, 0, width, topH);
 
-    const bottomStart = height * (isLandscape ? 0.55 : 0.48);
+    // Subtle cinema lens edge vignette for natural depth-of-field focus
+    const edgeVignette = ctx.createRadialGradient(
+      width / 2,
+      height * 0.45,
+      Math.min(width, height) * 0.32,
+      width / 2,
+      height * 0.48,
+      Math.max(width, height) * 0.78
+    );
+    edgeVignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    edgeVignette.addColorStop(1, 'rgba(2, 9, 7, 0.44)');
+    ctx.fillStyle = edgeVignette;
+    ctx.fillRect(0, 0, width, height);
+
+    const bottomStart = height * (isLandscape ? 0.58 : 0.52);
     const bottomShade = ctx.createLinearGradient(0, bottomStart, 0, height);
     bottomShade.addColorStop(0, 'rgba(3, 12, 9, 0)');
-    bottomShade.addColorStop(0.45, 'rgba(3, 12, 9, 0.64)');
-    bottomShade.addColorStop(1, 'rgba(3, 12, 9, 0.94)');
+    bottomShade.addColorStop(0.45, 'rgba(3, 12, 9, 0.54)');
+    bottomShade.addColorStop(1, 'rgba(3, 12, 9, 0.90)');
     ctx.fillStyle = bottomShade;
     ctx.fillRect(0, bottomStart, width, height - bottomStart);
   }
@@ -975,8 +1206,8 @@ function drawAtmosphericMotion(
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  // Deterministic 42-particle shimmering golden light field
-  const particleCount = 42;
+  // Subtle atmospheric dust & realistic light rays (refined opacity so real photography stays crisp)
+  const particleCount = 28;
   for (let i = 0; i < particleCount; i++) {
     const seedA = Math.sin(i * 12.9898 + sceneSeed * 78.233) * 43758.5453;
     const rand1 = seedA - Math.floor(seedA);
@@ -990,33 +1221,33 @@ function drawAtmosphericMotion(
     let alpha: number;
 
     if (activeEffect === 'crescent_stars') {
-      px = ((rand1 + timeSec * 0.007 * depth) % 1) * width;
-      py = rand2 * height * 0.56;
-      radius = (1.6 + (i % 3) * 1.15) * s;
-      alpha = 0.28 + 0.65 * Math.abs(Math.sin(timeSec * (1.2 + rand1 * 1.8) + i));
-      ctx.fillStyle = `rgba(250, 244, 220, ${alpha.toFixed(3)})`;
+      px = ((rand1 + timeSec * 0.006 * depth) % 1) * width;
+      py = rand2 * height * 0.52;
+      radius = (1.3 + (i % 3) * 0.95) * s;
+      alpha = 0.2 + 0.48 * Math.abs(Math.sin(timeSec * (1.1 + rand1 * 1.5) + i));
+      ctx.fillStyle = `rgba(250, 244, 224, ${alpha.toFixed(3)})`;
     } else if (activeEffect === 'warm_embers') {
       px =
-        ((rand1 + Math.sin(timeSec * 0.85 + i) * 0.035 + timeSec * 0.014 * depth) % 1 + 1) %
+        ((rand1 + Math.sin(timeSec * 0.75 + i) * 0.03 + timeSec * 0.012 * depth) % 1 + 1) %
         1 *
         width;
-      py = (((rand2 - timeSec * 0.068 * depth) % 1) + 1) % 1 * height;
-      radius = (2.1 + (i % 4) * 1.15) * s;
-      alpha = 0.30 + 0.48 * Math.sin(timeSec * 2.2 + i) * 0.5 + 0.2;
-      ctx.fillStyle = `rgba(251, 191, 36, ${Math.min(0.88, alpha).toFixed(3)})`;
+      py = (((rand2 - timeSec * 0.055 * depth) % 1) + 1) % 1 * height;
+      radius = (1.6 + (i % 3) * 0.95) * s;
+      alpha = 0.2 + 0.36 * Math.sin(timeSec * 2.0 + i) * 0.5 + 0.15;
+      ctx.fillStyle = `rgba(251, 200, 96, ${Math.min(0.68, alpha).toFixed(3)})`;
     } else {
       px =
-        ((rand1 + timeSec * 0.02 * depth + Math.sin(timeSec * 0.55 + i) * 0.02) % 1 + 1) %
+        ((rand1 + timeSec * 0.016 * depth + Math.sin(timeSec * 0.5 + i) * 0.018) % 1 + 1) %
         1 *
         width;
-      py = (((rand2 - timeSec * 0.03 * depth) % 1) + 1) % 1 * height;
-      radius = (1.9 + (i % 4) * 1.05) * s;
-      alpha = 0.24 + 0.48 * Math.abs(Math.sin(timeSec * 1.35 + i * 0.7));
-      ctx.fillStyle = `rgba(243, 216, 139, ${alpha.toFixed(3)})`;
+      py = (((rand2 - timeSec * 0.024 * depth) % 1) + 1) % 1 * height;
+      radius = (1.5 + (i % 3) * 0.9) * s;
+      alpha = 0.16 + 0.36 * Math.abs(Math.sin(timeSec * 1.2 + i * 0.7));
+      ctx.fillStyle = `rgba(245, 224, 160, ${alpha.toFixed(3)})`;
     }
 
     ctx.beginPath();
-    ctx.arc(px, py, Math.max(0.85, radius), 0, Math.PI * 2);
+    ctx.arc(px, py, Math.max(0.8, radius), 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1206,7 +1437,10 @@ function drawAnimatedQuoteCard(
   height: number,
   story: AnimatedShortStory,
   scene: AnimatedShortScene,
-  sceneProgress: number
+  sceneProgress: number,
+  voiceTrack?: SceneVoiceoverTrack,
+  sceneLocalTimeSec = 0,
+  voiceSpeed = 1.0
 ) {
   const isLandscape = width > height;
   const s = Math.min(width, height) / 1080;
@@ -1244,8 +1478,9 @@ function drawAnimatedQuoteCard(
     let hindiLineH = Math.round((isLandscape ? 54 : 68) * s);
     let urduFontSize = Math.round((isLandscape ? 33 : 42) * s);
     let urduLineH = Math.round((isLandscape ? 72 : 94) * s);
+    const voiceSyncActive = Boolean(voiceTrack && voiceTrack.lines.length > 0);
     let hindiLines: string[] = [];
-    let urduLines: string[] = [];
+    let urduDisplayLines: Array<{ text: string; spokenGroupIndex: number }> = [];
     let topOrnamentH = (isLandscape ? 64 : 84) * s;
     let dividerH = (isLandscape ? 46 : 66) * s;
     let bottomAreaH = (hasAttr ? (isLandscape ? 92 : 122) : (isLandscape ? 48 : 64)) * s;
@@ -1269,13 +1504,24 @@ function drawAnimatedQuoteCard(
 
       ctx.font = `600 ${urduFontSize}px ${urduFontFamily}`;
       ctx.direction = 'rtl';
-      urduLines = wrapLines(ctx, urduText, cardW - 96 * s, isLandscape ? 3 : 4);
+      urduDisplayLines = [];
+      if (voiceSyncActive && voiceTrack) {
+        voiceTrack.lines.forEach((vl, groupIdx) => {
+          const segs = wrapLines(ctx, vl.text, cardW - 96 * s, 2);
+          segs.forEach((seg) => urduDisplayLines.push({ text: seg, spokenGroupIndex: groupIdx }));
+        });
+      } else {
+        const wrappedUrdu = wrapLines(ctx, urduText, cardW - 96 * s, isLandscape ? 3 : 4);
+        wrappedUrdu.forEach((seg, idx) =>
+          urduDisplayLines.push({ text: seg, spokenGroupIndex: idx })
+        );
+      }
 
       const contentH =
         topOrnamentH +
         hindiLines.length * hindiLineH +
         dividerH +
-        urduLines.length * urduLineH +
+        urduDisplayLines.length * urduLineH +
         bottomAreaH;
       cardH = Math.max((isLandscape ? 420 : 540) * s, contentH);
       if (cardH <= maxCardH) break;
@@ -1333,6 +1579,17 @@ function drawAnimatedQuoteCard(
     };
     drawTaperedRule(ornamentY, ruleW, 14 * s);
 
+    const activeVoiceState = voiceSyncActive
+      ? getActiveSpokenLineIndex(voiceTrack, sceneLocalTimeSec, voiceSpeed)
+      : { lineIndex: -1, lineProgress: 0 };
+    const spokenCount = voiceTrack?.lines.length || 1;
+    const spokenRatio = voiceSyncActive
+      ? (activeVoiceState.lineIndex + 0.5) / spokenCount
+      : -1;
+    const activeHindiLineIdx = voiceSyncActive
+      ? Math.min(hindiLines.length - 1, Math.max(0, Math.floor(spokenRatio * hindiLines.length)))
+      : -1;
+
     // UPPER SECTION: ELEGANT GOLDEN HINDI TYPOGRAPHY
     ctx.font = `700 ${hindiFontSize}px ${hindiFontFamily}`;
     ctx.direction = 'ltr';
@@ -1344,16 +1601,36 @@ function drawAnimatedQuoteCard(
       const lineDelay = 0.05 + idx * 0.05;
       const lineReveal = easeOutCubic(Math.min(1, Math.max(0, (sceneProgress - lineDelay) / 0.20)));
       const lineY = hindiStartY + idx * hindiLineH + (1 - lineReveal) * 12 * s;
+      const isSpokenActive = voiceSyncActive && idx === activeHindiLineIdx;
+      const isSpokenPast = voiceSyncActive && idx < activeHindiLineIdx;
 
       ctx.save();
-      ctx.globalAlpha = opacity * (0.30 + 0.70 * lineReveal);
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
-      ctx.shadowBlur = 14 * s;
+      if (isSpokenActive) {
+        const hiPillW = Math.min(cardW - 56 * s, ctx.measureText(line).width + 44 * s);
+        const hiPillH = hindiLineH * 0.86;
+        const hiPillGrad = ctx.createLinearGradient(width / 2 - hiPillW / 2, lineY, width / 2 + hiPillW / 2, lineY);
+        hiPillGrad.addColorStop(0, 'rgba(212, 175, 55, 0.08)');
+        hiPillGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.24)');
+        hiPillGrad.addColorStop(1, 'rgba(212, 175, 55, 0.08)');
+        ctx.fillStyle = hiPillGrad;
+        roundRectPath(ctx, width / 2 - hiPillW / 2, lineY - hiPillH / 2, hiPillW, hiPillH, 14 * s);
+        ctx.fill();
+      }
+      const voiceAlpha = !voiceSyncActive
+        ? 0.30 + 0.70 * lineReveal
+        : isSpokenActive
+          ? 1.0
+          : isSpokenPast
+            ? 0.84
+            : 0.56;
+      ctx.globalAlpha = opacity * voiceAlpha;
+      ctx.shadowColor = isSpokenActive ? 'rgba(243, 216, 139, 0.75)' : 'rgba(0, 0, 0, 0.92)';
+      ctx.shadowBlur = (isSpokenActive ? 22 : 14) * s;
       ctx.shadowOffsetY = 2 * s;
       const hiGoldGrad = ctx.createLinearGradient(0, lineY - hindiFontSize * 0.55, 0, lineY + hindiFontSize * 0.55);
-      hiGoldGrad.addColorStop(0, '#FFF6CC');
-      hiGoldGrad.addColorStop(0.52, '#F5D273');
-      hiGoldGrad.addColorStop(1, '#DFAA34');
+      hiGoldGrad.addColorStop(0, isSpokenActive ? '#FFFCE0' : '#FFF6CC');
+      hiGoldGrad.addColorStop(0.52, isSpokenActive ? '#FFE48C' : '#F5D273');
+      hiGoldGrad.addColorStop(1, isSpokenActive ? '#F0BE45' : '#DFAA34');
       ctx.fillStyle = hiGoldGrad;
       ctx.fillText(line, width / 2, lineY, cardW - 84 * s);
       ctx.restore();
@@ -1363,7 +1640,7 @@ function drawAnimatedQuoteCard(
     const dividerY = cardY + topOrnamentH + hindiLines.length * hindiLineH + dividerH * 0.5;
     drawTaperedRule(dividerY, Math.min(cardW * 0.26, 180 * s), 9 * s);
 
-    // LOWER SECTION: BEAUTIFUL NASTALIQ URDU TYPOGRAPHY (SYNCHRONIZED WITH HINDI)
+    // LOWER SECTION: BEAUTIFUL NASTALIQ URDU TYPOGRAPHY (SYNCHRONIZED WITH HINDI & VOICE)
     ctx.font = `600 ${urduFontSize}px ${urduFontFamily}`;
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
@@ -1371,17 +1648,41 @@ function drawAnimatedQuoteCard(
 
     const urduStartY =
       cardY + topOrnamentH + hindiLines.length * hindiLineH + dividerH + urduLineH * 0.46;
-    urduLines.forEach((line, idx) => {
+    urduDisplayLines.forEach((entry, idx) => {
+      const line = entry.text;
       const lineDelay = 0.09 + idx * 0.05;
       const lineReveal = easeOutCubic(Math.min(1, Math.max(0, (sceneProgress - lineDelay) / 0.20)));
       const lineY = urduStartY + idx * urduLineH + (1 - lineReveal) * 12 * s;
+      const isSpokenActive = voiceSyncActive && entry.spokenGroupIndex === activeVoiceState.lineIndex;
+      const isSpokenPast = voiceSyncActive && entry.spokenGroupIndex < activeVoiceState.lineIndex;
 
       ctx.save();
-      ctx.globalAlpha = opacity * (0.30 + 0.70 * lineReveal);
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.94)';
-      ctx.shadowBlur = 14 * s;
+      if (isSpokenActive) {
+        const urPillW = Math.min(cardW - 56 * s, ctx.measureText(line).width + 48 * s);
+        const urPillH = urduLineH * 0.80;
+        const urPillGrad = ctx.createLinearGradient(width / 2 - urPillW / 2, lineY, width / 2 + urPillW / 2, lineY);
+        urPillGrad.addColorStop(0, 'rgba(16, 185, 129, 0.10)');
+        urPillGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.25)');
+        urPillGrad.addColorStop(1, 'rgba(16, 185, 129, 0.10)');
+        ctx.fillStyle = urPillGrad;
+        roundRectPath(ctx, width / 2 - urPillW / 2, lineY - urPillH / 2, urPillW, urPillH, 14 * s);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(243, 216, 139, 0.42)';
+        ctx.lineWidth = Math.max(1, 1.3 * s);
+        ctx.stroke();
+      }
+      const voiceAlpha = !voiceSyncActive
+        ? 0.30 + 0.70 * lineReveal
+        : isSpokenActive
+          ? 1.0
+          : isSpokenPast
+            ? 0.84
+            : 0.52;
+      ctx.globalAlpha = opacity * voiceAlpha;
+      ctx.shadowColor = isSpokenActive ? 'rgba(243, 216, 139, 0.72)' : 'rgba(0, 0, 0, 0.94)';
+      ctx.shadowBlur = (isSpokenActive ? 20 : 14) * s;
       ctx.shadowOffsetY = 2 * s;
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isSpokenActive ? '#FFF9DB' : '#FFFFFF';
       ctx.fillText(line, width / 2, lineY, cardW - 88 * s);
       ctx.restore();
     });
@@ -1455,31 +1756,45 @@ function drawAnimatedQuoteCard(
     return;
   }
 
-  // SINGLE-LANGUAGE ILLUMINATED QUOTE CARD (UNCHANGED)
+  // SINGLE-LANGUAGE ILLUMINATED QUOTE CARD (SYNCS DIRECTLY WITH URDU SPOKEN LINES WHEN VOICEOVER IS ON)
+  const singleVoiceSync = Boolean(voiceTrack && voiceTrack.lines.length > 0);
+  const effectiveRtl = singleVoiceSync ? true : isRtl;
   const cardW = isLandscape ? Math.min(width * 0.78, 1380 * s) : width - 132 * s;
   const cardX = (width - cardW) / 2;
 
-  const fontFamily = isRtl
+  const fontFamily = effectiveRtl
     ? '"Noto Nastaliq Urdu", "Noto Sans Arabic", serif'
     : '"Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif';
 
   const quoteFontSize = isLandscape
-    ? Math.round((isRtl ? 46 : 48) * s)
-    : Math.round((isRtl ? 50 : 52) * s);
+    ? Math.round((effectiveRtl ? 42 : 48) * s)
+    : Math.round((effectiveRtl ? 46 : 52) * s);
   const quoteLineHeight = isLandscape
-    ? Math.round((isRtl ? 78 : 66) * s)
-    : Math.round((isRtl ? 86 : 72) * s);
+    ? Math.round((effectiveRtl ? 78 : 66) * s)
+    : Math.round((effectiveRtl ? 88 : 72) * s);
 
   ctx.font = `700 ${quoteFontSize}px ${fontFamily}`;
-  ctx.direction = isRtl ? 'rtl' : 'ltr';
+  ctx.direction = effectiveRtl ? 'rtl' : 'ltr';
 
-  const quoteText = scene.captionText.trim() || scene.captionLines.join(' ');
-  const wrappedLines = wrapLines(ctx, quoteText, cardW - 110 * s, isLandscape ? 4 : 6);
+  const singleDisplayLines: Array<{ text: string; spokenGroupIndex: number }> = [];
+  if (singleVoiceSync && voiceTrack) {
+    voiceTrack.lines.forEach((vl, groupIdx) => {
+      const segs = wrapLines(ctx, vl.text, cardW - 110 * s, 2);
+      segs.forEach((seg) => singleDisplayLines.push({ text: seg, spokenGroupIndex: groupIdx }));
+    });
+  } else {
+    const quoteText = scene.captionText.trim() || scene.captionLines.join(' ');
+    const wrapped = wrapLines(ctx, quoteText, cardW - 110 * s, isLandscape ? 4 : 6);
+    wrapped.forEach((seg, idx) => singleDisplayLines.push({ text: seg, spokenGroupIndex: idx }));
+  }
 
-  const hasAttribution = Boolean(scene.attribution && scene.attribution.trim());
+  const hasAttribution = Boolean(
+    (effectiveRtl && scene.urduAttribution && scene.urduAttribution.trim()) ||
+      (scene.attribution && scene.attribution.trim())
+  );
   const topOrnamentH = 92 * s;
   const bottomAreaH = (hasAttribution ? 112 : 66) * s;
-  const bodyH = wrappedLines.length * quoteLineHeight;
+  const bodyH = singleDisplayLines.length * quoteLineHeight;
   const cardH = Math.max(320 * s, topOrnamentH + bodyH + bottomAreaH);
   const cardY = height * (isLandscape ? 0.52 : 0.50) - cardH / 2 + liftY;
 
@@ -1530,27 +1845,49 @@ function drawAnimatedQuoteCard(
 
   // Quote body lines with gentle staggered luminous reveal (Gold & White typography!)
   ctx.font = `700 ${quoteFontSize}px ${fontFamily}`;
-  ctx.direction = isRtl ? 'rtl' : 'ltr';
+  ctx.direction = effectiveRtl ? 'rtl' : 'ltr';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  const singleVoiceState = singleVoiceSync
+    ? getActiveSpokenLineIndex(voiceTrack, sceneLocalTimeSec, voiceSpeed)
+    : { lineIndex: -1, lineProgress: 0 };
+
   const startTextY = cardY + topOrnamentH + quoteLineHeight * 0.5;
-  wrappedLines.forEach((line, idx) => {
+  singleDisplayLines.forEach((entry, idx) => {
+    const line = entry.text;
     const lineDelay = 0.08 + idx * 0.07;
     const lineReveal = easeOutCubic(Math.min(1, Math.max(0, (sceneProgress - lineDelay) / 0.22)));
     const lineY = startTextY + idx * quoteLineHeight + (1 - lineReveal) * 14 * s;
+    const isActive = singleVoiceSync && entry.spokenGroupIndex === singleVoiceState.lineIndex;
+    const isPast = singleVoiceSync && entry.spokenGroupIndex < singleVoiceState.lineIndex;
 
     ctx.save();
-    ctx.globalAlpha = opacity * (0.28 + 0.72 * lineReveal);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-    ctx.shadowBlur = 14 * s;
-    ctx.fillStyle = idx === 0 ? '#F9E4A6' : '#FFFFFF';
+    if (isActive) {
+      const pillW = Math.min(cardW - 60 * s, ctx.measureText(line).width + 44 * s);
+      const pillH = quoteLineHeight * 0.84;
+      ctx.fillStyle = 'rgba(243, 216, 139, 0.22)';
+      roundRectPath(ctx, width / 2 - pillW / 2, lineY - pillH / 2, pillW, pillH, 14 * s);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(243, 216, 139, 0.44)';
+      ctx.lineWidth = Math.max(1, 1.3 * s);
+      ctx.stroke();
+    }
+    ctx.globalAlpha =
+      opacity * (!singleVoiceSync ? 0.28 + 0.72 * lineReveal : isActive ? 1.0 : isPast ? 0.82 : 0.48);
+    ctx.shadowColor = isActive ? 'rgba(243, 216, 139, 0.75)' : 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = (isActive ? 20 : 14) * s;
+    ctx.fillStyle = isActive || (!singleVoiceSync && idx === 0) ? '#F9E4A6' : '#FFFFFF';
     ctx.fillText(line, width / 2, lineY, cardW - 92 * s);
     ctx.restore();
   });
 
   // Bottom golden attribution line & animated progress shimmer
-  if (hasAttribution && scene.attribution) {
+  const activeAttrText =
+    effectiveRtl && scene.urduAttribution && scene.urduAttribution.trim()
+      ? scene.urduAttribution.trim()
+      : scene.attribution?.trim() || '';
+  if (hasAttribution && activeAttrText) {
     const attrY = cardY + cardH - 56 * s;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
@@ -1558,8 +1895,8 @@ function drawAnimatedQuoteCard(
     ctx.fillStyle = '#F3D88B';
     ctx.font = `600 ${Math.round((isLandscape ? 23 : 26) * s)}px ${fontFamily}`;
     ctx.textAlign = 'center';
-    ctx.direction = isRtl ? 'rtl' : 'ltr';
-    ctx.fillText(`—  ${scene.attribution.trim()}  —`, width / 2, attrY, cardW - 96 * s);
+    ctx.direction = effectiveRtl ? 'rtl' : 'ltr';
+    ctx.fillText(`—  ${activeAttrText}  —`, width / 2, attrY, cardW - 96 * s);
     ctx.restore();
   }
 
@@ -1605,11 +1942,16 @@ function drawAnimatedStoryCaptions(
   height: number,
   story: AnimatedShortStory,
   scene: AnimatedShortScene,
-  sceneProgress: number
+  sceneProgress: number,
+  voiceTrack?: SceneVoiceoverTrack,
+  sceneLocalTimeSec = 0,
+  voiceSpeed = 1.0
 ) {
   const isLandscape = width > height;
   const s = Math.min(width, height) / 1080;
-  const isRtl = story.language === 'ur';
+  const voiceSyncActive = Boolean(voiceTrack && voiceTrack.lines.length > 0);
+  const voiceIsRtl = voiceSyncActive ? voiceTrack!.language === 'ur' : story.language === 'ur';
+  const isRtl = voiceIsRtl;
   ctx.save();
 
   const enterT = easeOutCubic(Math.min(1, sceneProgress / 0.14));
@@ -1619,14 +1961,14 @@ function drawAnimatedStoryCaptions(
 
   ctx.globalAlpha = opacity;
 
-  const boxW = isLandscape ? Math.min(width * 0.78, 1480 * s) : width - 160 * s;
+  const boxW = isLandscape ? Math.min(width * 0.80, 1520 * s) : width - 148 * s;
   const boxX = (width - boxW) / 2;
   const fontSize = isLandscape
-    ? Math.round((isRtl ? 40 : 42) * s)
-    : Math.round((isRtl ? 44 : 46) * s);
+    ? Math.round((isRtl ? 38 : 40) * s)
+    : Math.round((isRtl ? 42 : 44) * s);
   const lineHeight = isLandscape
-    ? Math.round((isRtl ? 68 : 58) * s)
-    : Math.round((isRtl ? 76 : 64) * s);
+    ? Math.round((isRtl ? 66 : 58) * s)
+    : Math.round((isRtl ? 74 : 64) * s);
   const fontFamily = isRtl
     ? '"Noto Nastaliq Urdu", "Noto Sans Arabic", serif'
     : '"Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif';
@@ -1636,18 +1978,33 @@ function drawAnimatedStoryCaptions(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  const captionSource = scene.captionText.trim() || scene.captionLines.join(' ');
-  const wrappedLines = wrapLines(ctx, captionSource, boxW - 80 * s, isLandscape ? 2 : 3);
-  const boxPadY = (isLandscape ? 28 : 34) * s;
-  const boxH = wrappedLines.length * lineHeight + boxPadY * 2;
-  const boxY = height * (isLandscape ? 0.78 : 0.67) - boxH / 2 + slideOffsetY;
+  // When voiceover is active, render synchronized spoken lines directly so each spoken line highlights accurately!
+  const displayLines: Array<{ text: string; spokenGroupIndex: number }> = [];
+  if (voiceSyncActive && voiceTrack) {
+    voiceTrack.lines.forEach((vl, groupIdx) => {
+      const subWrapped = wrapLines(ctx, vl.text, boxW - 88 * s, 2);
+      subWrapped.forEach((seg) => displayLines.push({ text: seg, spokenGroupIndex: groupIdx }));
+    });
+  } else {
+    const captionSource = scene.captionText.trim() || scene.captionLines.join(' ');
+    const wrapped = wrapLines(ctx, captionSource, boxW - 80 * s, isLandscape ? 2 : 3);
+    wrapped.forEach((seg, idx) => displayLines.push({ text: seg, spokenGroupIndex: idx }));
+  }
+
+  const activeVoiceState = voiceSyncActive
+    ? getActiveSpokenLineIndex(voiceTrack, sceneLocalTimeSec, voiceSpeed)
+    : { lineIndex: -1, lineProgress: 0 };
+
+  const boxPadY = (isLandscape ? (isRtl ? 32 : 26) : isRtl ? 40 : 32) * s;
+  const boxH = displayLines.length * lineHeight + boxPadY * 2;
+  const boxY = height * (isLandscape ? 0.75 : 0.66) - boxH / 2 + slideOffsetY;
 
   // Frosted emerald-obsidian cinema caption card
-  ctx.fillStyle = 'rgba(4, 18, 13, 0.85)';
+  ctx.fillStyle = 'rgba(4, 18, 13, 0.86)';
   roundRectPath(ctx, boxX, boxY, boxW, boxH, 24 * s);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.64)';
   ctx.lineWidth = Math.max(1.5, 2.4 * s);
   ctx.stroke();
 
@@ -1661,18 +2018,53 @@ function drawAnimatedStoryCaptions(
   roundRectPath(ctx, boxX + 36 * s, boxY + 11 * s, accentW, 5 * s, 2.5 * s);
   ctx.fill();
 
-  // Clean staggered line reveal in Gold & White (pure visual typography, zero voice karaoke)
-  wrappedLines.forEach((line, idx) => {
+  // Synchronized line-by-line highlighting when voiceover is ON, or staggered golden reveal when OFF
+  displayLines.forEach((entry, idx) => {
     const lineY = boxY + boxPadY + lineHeight * (idx + 0.5) + 3 * s;
+    const isSpokenActive = voiceSyncActive && entry.spokenGroupIndex === activeVoiceState.lineIndex;
+    const isSpokenPast = voiceSyncActive && entry.spokenGroupIndex < activeVoiceState.lineIndex;
     const lineReveal = easeOutCubic(
       Math.min(1, Math.max(0, (sceneProgress - idx * 0.09) / 0.22))
     );
+
     ctx.save();
-    ctx.globalAlpha = opacity * (0.35 + 0.65 * lineReveal);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-    ctx.shadowBlur = 12 * s;
-    ctx.fillStyle = idx === 0 ? '#F9E4A6' : '#FFFFFF';
-    ctx.fillText(line, width / 2, lineY, boxW - 64 * s);
+    if (isSpokenActive) {
+      const measuredW = Math.min(boxW - 52 * s, ctx.measureText(entry.text).width + 44 * s);
+      const pillH = lineHeight * 0.86;
+      const hlGrad = ctx.createLinearGradient(
+        width / 2 - measuredW / 2,
+        lineY,
+        width / 2 + measuredW / 2,
+        lineY
+      );
+      hlGrad.addColorStop(0, 'rgba(16, 185, 129, 0.12)');
+      hlGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.26)');
+      hlGrad.addColorStop(1, 'rgba(16, 185, 129, 0.12)');
+      ctx.fillStyle = hlGrad;
+      roundRectPath(ctx, width / 2 - measuredW / 2, lineY - pillH / 2, measuredW, pillH, 14 * s);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(243, 216, 139, 0.45)';
+      ctx.lineWidth = Math.max(1, 1.4 * s);
+      ctx.stroke();
+    }
+
+    const alphaFactor = !voiceSyncActive
+      ? 0.35 + 0.65 * lineReveal
+      : isSpokenActive
+        ? 1.0
+        : isSpokenPast
+          ? 0.78
+          : 0.46;
+
+    ctx.globalAlpha = opacity * alphaFactor;
+    ctx.shadowColor = isSpokenActive ? 'rgba(243, 216, 139, 0.75)' : 'rgba(0, 0, 0, 0.88)';
+    ctx.shadowBlur = (isSpokenActive ? 18 : 12) * s;
+    ctx.fillStyle = isSpokenActive
+      ? '#FFF4B8'
+      : !voiceSyncActive && idx === 0
+        ? '#F9E4A6'
+        : '#FFFFFF';
+    ctx.fillText(entry.text, width / 2, lineY, boxW - 64 * s);
     ctx.restore();
   });
 
@@ -1727,19 +2119,22 @@ export function renderAnimatedShortFrame(
   height: number,
   story: AnimatedShortStory,
   imageMap: LoadedVisualMap,
-  timeSec: number
+  timeSec: number,
+  voiceover?: VoiceoverPlaybackOptions
 ) {
   const totalScenes = story.scenes.length;
   if (totalScenes === 0) return;
 
-  const sceneDur = getSceneDurationSec(story);
-  const totalDuration = totalScenes * sceneDur;
-  const clampedTime = Math.max(0, Math.min(totalDuration - 0.001, timeSec));
-  const sceneIndex = Math.min(totalScenes - 1, Math.floor(clampedTime / sceneDur));
-  const sceneLocalTime = clampedTime - sceneIndex * sceneDur;
-  const sceneProgress = Math.max(0, Math.min(1, sceneLocalTime / sceneDur));
+  const { slice, totalDurationSec, localTimeSec } = getSceneSliceAtTime(story, timeSec, voiceover);
+  if (!slice) return;
+
+  const clampedTime = Math.max(0, Math.min(totalDurationSec - 0.001, timeSec));
+  const sceneIndex = slice.sceneIndex;
+  const sceneLocalTime = localTimeSec;
+  const sceneProgress = Math.max(0, Math.min(1, sceneLocalTime / Math.max(0.1, slice.durationSec)));
   const currentScene = story.scenes[sceneIndex];
   const isQuotes = story.contentMode === 'quotes';
+  const voiceSpeed = clampVoiceSpeed(voiceover?.speed);
 
   if (!currentScene) return;
 
@@ -1826,9 +2221,29 @@ export function renderAnimatedShortFrame(
   drawIslamicFrameAndHud(ctx, width, height, story, sceneIndex, sceneProgress);
 
   if (isQuotes) {
-    drawAnimatedQuoteCard(ctx, width, height, story, currentScene, sceneProgress);
+    drawAnimatedQuoteCard(
+      ctx,
+      width,
+      height,
+      story,
+      currentScene,
+      sceneProgress,
+      slice.voiceTrack,
+      sceneLocalTime,
+      voiceSpeed
+    );
   } else {
-    drawAnimatedStoryCaptions(ctx, width, height, story, currentScene, sceneProgress);
+    drawAnimatedStoryCaptions(
+      ctx,
+      width,
+      height,
+      story,
+      currentScene,
+      sceneProgress,
+      slice.voiceTrack,
+      sceneLocalTime,
+      voiceSpeed
+    );
   }
 
   ctx.restore();

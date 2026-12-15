@@ -9,6 +9,7 @@ import {
   Home,
   MoonStar,
   Play,
+  Plus,
   Search,
   Sparkles,
   TrendingUp,
@@ -68,123 +69,129 @@ export default function App() {
   }[] = [
     {
       id: 'home',
-      label: STUDIO_COPY.nav.home[uiLang],
+      label: uiLang === 'hi' ? 'होम' : 'Home',
       fullLabel: STUDIO_COPY.navFull.home[uiLang],
       icon: Home,
     },
     {
+      id: 'islamic',
+      label: uiLang === 'hi' ? 'इस्लामिक' : 'Islamic',
+      fullLabel: STUDIO_COPY.navFull.islamic[uiLang],
+      icon: MoonStar,
+    },
+    {
       id: 'seo',
-      label: STUDIO_COPY.nav.seo[uiLang],
+      label: 'SEO',
       fullLabel: STUDIO_COPY.navFull.seo[uiLang],
       icon: Search,
     },
     {
       id: 'content',
-      label: STUDIO_COPY.nav.content[uiLang],
+      label: uiLang === 'hi' ? 'कंटेंट' : 'Content',
       fullLabel: STUDIO_COPY.navFull.content[uiLang],
       icon: Sparkles,
     },
     {
       id: 'growth',
-      label: STUDIO_COPY.nav.growth[uiLang],
+      label: uiLang === 'hi' ? 'ग्रोथ' : 'Growth',
       fullLabel: STUDIO_COPY.navFull.growth[uiLang],
       icon: TrendingUp,
     },
-    {
-      id: 'islamic',
-      label: STUDIO_COPY.nav.islamic[uiLang],
-      fullLabel: STUDIO_COPY.navFull.islamic[uiLang],
-      icon: MoonStar,
-    },
   ];
 
-  const isIslamicMode = activePage === 'islamic';
-
   return (
-    <div
-      className={`min-h-screen text-[#FAFAFA] flex flex-col lg:flex-row transition-colors duration-200 ${
-        isIslamicMode ? 'bg-[#04100C]' : 'bg-[#09090B]'
-      }`}
-    >
+    <div className="min-h-screen bg-[#F5F5F5] text-[#111111] flex flex-col lg:flex-row">
       {/* Desktop Creator Sidebar (lg+) */}
-      <aside
-        className={`hidden lg:flex lg:w-[256px] lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:sticky lg:top-0 lg:h-screen lg:p-5 transition-colors duration-200 ${
-          isIslamicMode
-            ? 'lg:border-[#D4AF37]/20 lg:bg-[#05140F]'
-            : 'lg:border-white/10 lg:bg-[#0D0D10]'
-        }`}
-      >
+      <aside className="hidden lg:flex lg:w-[264px] lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-[#E5E7EB] lg:bg-[#FFFFFF] lg:sticky lg:top-0 lg:h-screen lg:p-5">
         <div>
-          {/* Brand Wordmark */}
+          {/* Premium Brand Identity */}
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="flex items-center gap-2.5 text-left whitespace-nowrap cursor-pointer"
+            className="flex w-full items-center gap-3 text-left cursor-pointer"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E11D48] text-white shrink-0">
-              <Play className="h-4 w-4 fill-white" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D62828] text-white shadow-sm shrink-0">
+              <Play className="h-4.5 w-4.5 fill-white" />
             </span>
-            <span className="font-display text-sm font-extrabold tracking-wide text-white">
-              SUPER YOUTUBE STUDIO
-            </span>
+            <div className="min-w-0">
+              <div className="font-display text-sm font-extrabold tracking-tight text-[#111111] truncate">
+                SUPER YOUTUBE STUDIO
+              </div>
+              <div className="deen-brand-text text-[11px] font-bold truncate">
+                Deen with Iqbal
+              </div>
+            </div>
           </button>
 
-          {/* 4 Main Pages + Dedicated Islamic Creator Mode */}
-          <nav aria-label="Creator Studios" className="mt-8 space-y-1.5">
-            {navItems.slice(0, 4).map((item) => {
+          {/* Primary Red Create Video Button */}
+          <button
+            type="button"
+            onClick={() =>
+              handleNavigate('islamic', {
+                islamicTool: 'islamic_shorts',
+                animatedMode: 'story',
+              })
+            }
+            className="mt-5 flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#D62828] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#B91C1C] cursor-pointer"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>{uiLang === 'hi' ? 'नया वीडियो बनाएँ' : 'Create New Video'}</span>
+          </button>
+
+          {/* Navigation Links */}
+          <nav aria-label="Creator Studios" className="mt-6 space-y-1">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = activePage === item.id;
+              const isIslamic = item.id === 'islamic';
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleNavigate(item.id)}
-                  className={`flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`flex w-full min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#E11D48] text-white font-semibold'
-                      : 'text-[#A1A1AA] hover:bg-white/[0.05] hover:text-white'
+                      ? isIslamic
+                        ? 'bg-[#16834A] text-white font-semibold shadow-xs'
+                        : 'bg-[#ECFDF3] text-[#16834A] font-semibold'
+                      : 'text-[#666666] font-medium hover:bg-[#F5F5F5] hover:text-[#111111]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? isIslamic
+                          ? 'text-white'
+                          : 'text-[#16834A]'
+                        : isIslamic
+                          ? 'text-[#16834A]'
+                          : 'text-[#666666]'
+                    }`}
+                  />
                   <span className="truncate">{item.fullLabel}</span>
                 </button>
               );
             })}
-
-            <div className="my-3 border-t border-white/10 pt-3">
-              <button
-                type="button"
-                onClick={() => handleNavigate('islamic')}
-                className={`flex w-full min-h-[46px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  isIslamicMode
-                    ? 'border-[#D4AF37] bg-[#059669] text-white'
-                    : 'border-[#D4AF37]/30 bg-[#071D15] text-[#F3D88B] hover:border-[#D4AF37] hover:bg-[#0A291E]'
-                }`}
-              >
-                <MoonStar className="h-4 w-4 shrink-0 text-[#F3D88B]" />
-                <span className="truncate">{STUDIO_COPY.navFull.islamic[uiLang]}</span>
-              </button>
-            </div>
           </nav>
         </div>
 
-        {/* Sidebar Bottom Controls: Saved count, Language & PWA Install */}
-        <div className="space-y-3 border-t border-white/10 pt-4">
-          <div className="flex items-center justify-between text-xs text-[#A1A1AA]">
+        {/* Sidebar Bottom Controls */}
+        <div className="space-y-3 border-t border-[#E5E7EB] pt-4">
+          <div className="flex items-center justify-between text-xs text-[#666666]">
             <span>{uiLang === 'hi' ? 'सेव्ड प्रोजेक्ट्स' : 'Saved Projects'}</span>
-            <span className="font-mono-num font-semibold text-[#D4AF37]">
+            <span className="font-mono-num font-bold text-[#16834A]">
               {projects.length}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#09090B] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1">
             <button
               type="button"
               onClick={() => setUiLang('en')}
-              className={`min-h-[34px] rounded-md text-xs font-semibold cursor-pointer ${
+              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 uiLang === 'en'
-                  ? 'bg-white/15 text-white'
-                  : 'text-[#A1A1AA] hover:text-white'
+                  ? 'bg-[#FFFFFF] text-[#111111] shadow-xs'
+                  : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
               English
@@ -192,10 +199,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setUiLang('hi')}
-              className={`min-h-[34px] rounded-md text-xs font-semibold cursor-pointer ${
+              className={`min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 uiLang === 'hi'
-                  ? 'bg-white/15 text-white'
-                  : 'text-[#A1A1AA] hover:text-white'
+                  ? 'bg-[#FFFFFF] text-[#111111] shadow-xs'
+                  : 'text-[#666666] hover:text-[#111111]'
               }`}
             >
               हिंदी
@@ -208,62 +215,51 @@ export default function App() {
 
       {/* Right Main Column */}
       <div className="relative flex min-w-0 flex-1 flex-col overflow-x-clip">
-        {/* Ambient Golden Background Branding */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden select-none lg:left-[256px]"
-        >
-          <span className="deen-bg-watermark px-6 text-center text-4xl font-bold tracking-[0.22em] whitespace-nowrap sm:text-6xl lg:text-7xl">
-            Deen with Iqbal
-          </span>
-        </div>
-
-        {/* Top Bar (Compact 52px on mobile, clean Breadcrumb + Action on desktop) */}
-        <header
-          className={`sticky top-0 z-30 h-[52px] border-b backdrop-blur-md transition-colors duration-200 ${
-            isIslamicMode
-              ? 'border-[#D4AF37]/20 bg-[#04100C]/95'
-              : 'border-white/10 bg-[#09090B]/95'
-          }`}
-        >
-          <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        {/* Clean White Top Bar (56px height) */}
+        <header className="sticky top-0 z-30 h-[56px] border-b border-[#E5E7EB] bg-[#FFFFFF]/95 backdrop-blur-md">
+          <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
             {/* Mobile Brand / Desktop Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => handleNavigate('home')}
-                className="flex lg:hidden items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex lg:hidden items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#E11D48] text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#D62828] text-white shadow-xs">
                   <Play className="h-3.5 w-3.5 fill-white" />
                 </span>
-                <span className="font-display text-sm font-extrabold tracking-wide text-white">
-                  SUPER YOUTUBE STUDIO
-                </span>
+                <div className="text-left leading-tight">
+                  <div className="font-display text-xs font-extrabold tracking-tight text-[#111111]">
+                    SUPER YOUTUBE STUDIO
+                  </div>
+                  <div className="deen-brand-text text-[10px] font-bold">
+                    Deen with Iqbal
+                  </div>
+                </div>
               </button>
 
-              <div className="hidden lg:flex items-center gap-2 text-xs text-[#A1A1AA]">
+              <div className="hidden lg:flex items-center gap-2 text-xs text-[#666666]">
                 <span>Studio</span>
                 <span aria-hidden="true">/</span>
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-[#111111]">
                   {STUDIO_COPY.navFull[activePage][uiLang]}
                 </span>
               </div>
             </div>
 
-            {/* Centered Golden Brand Signature (Desktop) */}
-            <div className="hidden lg:flex items-center justify-center pointer-events-none select-none">
-              <span className="deen-gold-text text-base font-bold tracking-[0.18em]">
+            {/* Centered Brand Signature (Desktop) */}
+            <div className="hidden lg:flex items-center justify-center select-none">
+              <span className="deen-brand-text text-sm font-bold">
                 Deen with Iqbal
               </span>
             </div>
 
-            {/* Single Contextual Action */}
+            {/* Contextual Actions */}
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setUiLang(uiLang === 'en' ? 'hi' : 'en')}
-                className="lg:hidden min-h-[36px] rounded-lg border border-white/15 bg-[#121216] px-3 text-xs font-semibold text-[#D4AF37] whitespace-nowrap shrink-0 cursor-pointer"
+                className="lg:hidden min-h-[36px] rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 text-xs font-semibold text-[#111111] hover:border-[#16834A] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {uiLang === 'en' ? 'हिंदी' : 'EN'}
               </button>
@@ -271,21 +267,19 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  handleNavigate(activePage === 'seo' ? 'content' : 'seo', {
-                    format: 'shorts',
+                  handleNavigate('islamic', {
+                    islamicTool: 'islamic_shorts',
+                    animatedMode: 'story',
                   })
                 }
-                className="hidden lg:inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#E11D48] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#F43F5E] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#D62828] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#B91C1C] whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>
-                  {activePage === 'seo'
-                    ? uiLang === 'hi'
-                      ? 'AI स्क्रिप्ट स्टूडियो'
-                      : 'Open Content Studio'
-                    : uiLang === 'hi'
-                      ? 'नया SEO पैक'
-                      : 'New SEO Pack'}
+                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span className="hidden sm:inline">
+                  {uiLang === 'hi' ? 'नया वीडियो' : 'Create Video'}
+                </span>
+                <span className="sm:hidden">
+                  {uiLang === 'hi' ? 'वीडियो' : 'Create'}
                 </span>
               </button>
             </div>
@@ -294,15 +288,15 @@ export default function App() {
 
         <StudioOfflineBanner uiLang={uiLang} />
 
-        {/* Page Content with Smooth Motion Transitions */}
+        {/* Page Content */}
         <main className="relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-24 sm:px-6 lg:pb-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={activePage}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
             >
               {activePage === 'home' && (
                 <HomeDashboardPage
@@ -352,25 +346,26 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Elegant Golden Brand Signature */}
-          <footer className="mt-8 flex items-center justify-center border-t border-[#D4AF37]/15 pt-5 pb-2 select-none">
-            <span className="deen-gold-text text-sm font-bold tracking-[0.22em] sm:text-base">
+          {/* Clean Brand Footer */}
+          <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-5 pb-2 text-xs text-[#666666]">
+            <span className="deen-brand-text text-sm font-bold">
               Deen with Iqbal
+            </span>
+            <span>
+              {uiLang === 'hi'
+                ? 'SUPER YOUTUBE STUDIO · प्रामाणिक इस्लामिक क्रिएटर पोर्टल'
+                : 'SUPER YOUTUBE STUDIO · Authentic Islamic Creator Portal'}
             </span>
           </footer>
         </main>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar — 4 Main Pages + Islamic Creator Mode (60px height; total sticky <= 14%) */}
+      {/* Simple Android-Friendly White Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className={`fixed bottom-0 inset-x-0 z-40 border-t backdrop-blur-md pb-safe lg:hidden ${
-          isIslamicMode
-            ? 'border-[#D4AF37]/25 bg-[#04100C]/95'
-            : 'border-white/10 bg-[#09090B]/95'
-        }`}
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-[#E5E7EB] bg-[#FFFFFF]/98 backdrop-blur-md pb-safe lg:hidden shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
       >
-        <div className="grid h-[60px] grid-cols-5 items-center">
+        <div className="grid h-[62px] grid-cols-5 items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activePage === item.id;
@@ -383,14 +378,22 @@ export default function App() {
                 className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                   active
                     ? isIslamicTab
-                      ? 'text-[#F3D88B]'
-                      : 'text-[#E11D48]'
-                    : isIslamicTab
-                      ? 'text-[#34D399] hover:text-[#F3D88B]'
-                      : 'text-[#A1A1AA] hover:text-white'
+                      ? 'text-[#16834A]'
+                      : 'text-[#D62828]'
+                    : 'text-[#666666] hover:text-[#111111]'
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <span
+                  className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
+                    active
+                      ? isIslamicTab
+                        ? 'bg-[#ECFDF3]'
+                        : 'bg-[#FEF2F2]'
+                      : ''
+                  }`}
+                >
+                  <Icon className="h-4.5 w-4.5" />
+                </span>
                 <span className="text-[10px] font-semibold leading-none whitespace-nowrap">
                   {item.label}
                 </span>

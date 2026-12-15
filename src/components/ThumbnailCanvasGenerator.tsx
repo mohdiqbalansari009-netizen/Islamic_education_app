@@ -241,12 +241,12 @@ export const ThumbnailCanvasGenerator: React.FC<
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-display text-base font-bold text-white">
+          <h3 className="font-display text-base font-bold text-[#111111]">
             {uiLang === 'hi'
               ? 'HD थंबनेल इमेज जनरेटर (100% फ्री)'
               : 'HD Thumbnail Image Generator (100% Free)'}
           </h3>
-          <p className="text-xs text-[#A1A1AA] font-mono-num">
+          <p className="text-xs text-[#666666] font-mono-num">
             {format === 'shorts' ? '1080 × 1920 PNG (Shorts)' : '1280 × 720 PNG (YouTube HD)'}
           </p>
         </div>
@@ -254,7 +254,7 @@ export const ThumbnailCanvasGenerator: React.FC<
         <button
           type="button"
           onClick={handleDownloadPng}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#F43F5E] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#D62828] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B91C1C] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="h-4 w-4" />
           <span>
@@ -264,7 +264,7 @@ export const ThumbnailCanvasGenerator: React.FC<
       </div>
 
       {/* Live Canvas Preview */}
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-black p-2">
+      <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-black p-2">
         <canvas
           ref={canvasRef}
           width={width}
@@ -280,7 +280,7 @@ export const ThumbnailCanvasGenerator: React.FC<
       {/* Quick Click to Apply AI Thumbnail Text Suggestions */}
       {suggestedTexts.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-medium text-[#E8CC75]">
+          <p className="mb-2 text-xs font-medium text-[#16834A]">
             {uiLang === 'hi'
               ? 'AI सुझाए गए टेक्स्ट (थंबनेल पर लगाने के लिए क्लिक करें):'
               : 'AI Text Suggestions (click any to apply to canvas):'}
@@ -291,7 +291,7 @@ export const ThumbnailCanvasGenerator: React.FC<
                 key={i}
                 type="button"
                 onClick={() => setPrimaryText(txt)}
-                className="min-h-[38px] rounded-lg border border-white/10 bg-[#19191F] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:border-[#D4AF37]/60 hover:text-[#E8CC75] cursor-pointer"
+                className="min-h-[38px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors hover:border-[#16834A]/35 hover:text-[#16834A] cursor-pointer"
               >
                 {txt}
               </button>
@@ -303,7 +303,7 @@ export const ThumbnailCanvasGenerator: React.FC<
       {/* Controls Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'मुख्य हेडलाइन टेक्स्ट' : 'Main Headline Text'}
           </label>
           <input
@@ -311,12 +311,12 @@ export const ThumbnailCanvasGenerator: React.FC<
             value={primaryText}
             onChange={(e) => setPrimaryText(e.target.value)}
             maxLength={60}
-            className="w-full min-h-[42px] rounded-lg border border-white/10 bg-[#09090B] px-3.5 text-sm text-white focus:border-[#E11D48] focus:outline-none"
+            className="w-full min-h-[42px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#D62828] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'सबटाइटल / सेकेंडरी टेक्स्ट' : 'Subtitle / Supporting Text'}
           </label>
           <input
@@ -324,12 +324,12 @@ export const ThumbnailCanvasGenerator: React.FC<
             value={secondaryText}
             onChange={(e) => setSecondaryText(e.target.value)}
             maxLength={90}
-            className="w-full min-h-[42px] rounded-lg border border-white/10 bg-[#09090B] px-3.5 text-sm text-white focus:border-[#E11D48] focus:outline-none"
+            className="w-full min-h-[42px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#D62828] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'टॉप लेबल (वैकल्पिक)' : 'Top Callout Label (Optional)'}
           </label>
           <input
@@ -337,12 +337,12 @@ export const ThumbnailCanvasGenerator: React.FC<
             value={badgeText}
             onChange={(e) => setBadgeText(e.target.value)}
             maxLength={24}
-            className="w-full min-h-[42px] rounded-lg border border-white/10 bg-[#09090B] px-3.5 text-sm text-white focus:border-[#E11D48] focus:outline-none"
+            className="w-full min-h-[42px] rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 text-sm text-[#111111] focus:border-[#D62828] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#A1A1AA]">
+          <label className="mb-1.5 block text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'एक्सेंट रंग' : 'Accent Color'}
           </label>
           <div className="flex items-center gap-2">
@@ -357,8 +357,8 @@ export const ThumbnailCanvasGenerator: React.FC<
                 onClick={() => setAccentColor(swatch.color)}
                 className={`min-h-[42px] flex-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                   accentColor === swatch.color
-                    ? 'border-white bg-white/15 text-white'
-                    : 'border-white/10 bg-[#09090B] text-[#A1A1AA]'
+                    ? 'border-white bg-[#E5E7EB] text-[#111111]'
+                    : 'border-[#E5E7EB] bg-[#F5F5F5] text-[#666666]'
                 }`}
               >
                 {swatch.name}
@@ -371,7 +371,7 @@ export const ThumbnailCanvasGenerator: React.FC<
       {/* Studio Backdrop Picker + Custom Photo Upload */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#A1A1AA]">
+          <span className="text-xs font-medium text-[#666666]">
             {uiLang === 'hi' ? 'स्टूडियो बैकग्राउंड चुनें या अपनी फ़ोटो अपलोड करें' : 'Studio Backdrops or Upload Your Photo'}
           </span>
           <div className="flex items-center gap-2">
@@ -385,7 +385,7 @@ export const ThumbnailCanvasGenerator: React.FC<
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#19191F] px-3 py-1.5 text-xs font-medium text-white hover:border-[#D4AF37]/50 cursor-pointer"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-1.5 text-xs font-medium text-[#111111] hover:border-[#16834A]/35 cursor-pointer"
             >
               <ImagePlus className="h-3.5 w-3.5" />
               <span>{uiLang === 'hi' ? 'फ़ोटो अपलोड' : 'Upload Photo'}</span>
@@ -394,7 +394,7 @@ export const ThumbnailCanvasGenerator: React.FC<
               <button
                 type="button"
                 onClick={() => setCustomImageUrl(null)}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs text-[#A1A1AA] hover:text-white cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#E5E7EB] px-2.5 text-xs text-[#666666] hover:text-[#111111] cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 <span>Reset</span>
@@ -414,8 +414,8 @@ export const ThumbnailCanvasGenerator: React.FC<
               }}
               className={`group overflow-hidden rounded-lg border text-start transition-colors cursor-pointer ${
                 !customImageUrl && backdropId === bg.id
-                  ? 'border-[#E11D48] ring-1 ring-[#E11D48]'
-                  : 'border-white/10 hover:border-white/30'
+                  ? 'border-[#D62828] ring-1 ring-[#D62828]'
+                  : 'border-[#E5E7EB] hover:border-[#E5E7EB]'
               }`}
             >
               <img
@@ -424,7 +424,7 @@ export const ThumbnailCanvasGenerator: React.FC<
                 referrerPolicy="no-referrer"
                 className="aspect-video w-full object-cover"
               />
-              <div className="truncate bg-[#09090B] px-2 py-1.5 text-[11px] text-[#D4D4D8]">
+              <div className="truncate bg-[#F5F5F5] px-2 py-1.5 text-[11px] text-[#333333]">
                 {bg.label[uiLang]}
               </div>
             </button>

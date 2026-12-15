@@ -6,8 +6,8 @@ import {
   getGeminiClient,
   logGeminiHandlerError,
   parseModelJson,
-} from './geminiService';
-import type { HandlerResult } from './handlers';
+} from './geminiService.ts';
+import type { HandlerResult } from './handlers.ts';
 
 type OutputLangCode = 'hi' | 'ur' | 'en' | 'hinglish';
 type ContentMode = 'story' | 'quotes';
