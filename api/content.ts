@@ -1,4 +1,4 @@
-import { handleContent } from '../server/handlers';
+import { handleContent } from '../server/handlers.ts';
 
 interface VercelReq {
   method?: string;
@@ -30,6 +30,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   if (!parsed.ok) {
     return res.status(400).json({ error: 'Invalid JSON request payload.' });
   }
-  const result = await handleContent(parsed.data);
-  return res.status(result.status).json(result.body);
+  try {
+    const result = await handleContent(parsed.data);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('Unhandled /api/content error:', err);
+    return res.status(500).json({ error: 'Internal server error while generating content.' });
+  }
 }

@@ -1438,11 +1438,11 @@ export async function handleShortsStory(payload: unknown): Promise<HandlerResult
       : resolveLanguageLabel(language);
     const strictScriptRule = bilingualHindiUrdu
       ? `MANDATORY BILINGUAL SCRIPT RULE:
-- Write "title", "captionText", "captionLines", "attribution", "sourceNote", and "unverifiedNote" strictly in polished Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत").
-- For EVERY single slide, write "urduCaptionText" as the EXACT, faithful, grammatically correct, poetic Urdu (اردو Nastaliq/Arabic script) translation of that slide's Hindi "captionText" — preserving 100% of the exact Quranic or Sahih Hadith meaning. NEVER output random, generic, or mismatched Urdu text, and NEVER mix any Devanagari/Hindi letters inside Urdu fields!
-- For EVERY single slide, write "urduAttribution" strictly in 100% pure Urdu script (اردو) matching "attribution" (e.g., "سورہ لقمان (31:17) · حکیم لقمان کی نصیحت" or "صحیح البخاری · مستند اصول") with ZERO Devanagari characters.`
+- Write "title", "captionText", "captionLines", "attribution", "sourceNote", and "unverifiedNote" strictly in 100% pure Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत", "ज़ुल्म", "सब्र"). NEVER write any Arabic/Urdu script word (like ظلم or صبر) inside Hindi Devanagari fields (only the single ﷺ symbol is permitted).
+- For EVERY single slide, write "urduCaptionText" as the EXACT, 1-to-1, faithful, grammatically correct Urdu (اردو Nastaliq/Arabic script) translation of that slide's Hindi "captionText" — BOTH captions MUST express the EXACT same sentence and meaning, word-for-word in spirit. NEVER output random, generic, or different Urdu text, and NEVER mix any Devanagari/Hindi letters inside Urdu fields!
+- For EVERY single slide, write "urduAttribution" strictly in 100% pure Urdu script (اردو) translating that exact slide's "attribution" (e.g., "سورہ لقمان (31:17) · حکیم لقمان کی نصیحت" or "صحیح البخاری · مستند اصول") with ZERO Devanagari characters.`
       : language === 'hi'
-        ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत"). NEVER write Urdu/Arabic script or English sentences.'
+        ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in pure Devanagari Hindi script (हिंदी, e.g., "हकीम लुकमान की नसीहत", "ज़ुल्म"). NEVER leak Urdu/Arabic letters or English sentences into Hindi fields.'
         : language === 'ur'
           ? 'MANDATORY SCRIPT RULE: Write 100% of title, captionText, captionLines, attribution, sourceNote, and unverifiedNote strictly in Urdu Nastaliq/Arabic script (اردو).'
           : language === 'hinglish'
@@ -1623,6 +1623,12 @@ ${VISUAL_CATALOG_GUIDE}`,
       }
     }
 
+    if (rawScenes.length === 0) {
+      throw new Error(
+        'Gemini returned an empty scene list. Please retry generating this Islamic video.'
+      );
+    }
+
     const fallbackDemo = buildDemoAnimatedContent(
       contentMode,
       rawTopic,
@@ -1634,8 +1640,26 @@ ${VISUAL_CATALOG_GUIDE}`,
     );
     const usedVisualsForShort = new Set<VisualKey>();
     let prevVisual: VisualKey | null = null;
-    const isPureUrduScript = (text: string) =>
-      /[\u0600-\u06FF]/.test(text) && !/[\u0900-\u097F]/.test(text);
+
+    // Script purity validators:
+    // - Pure Urdu requires genuine Arabic/Urdu letters and ZERO Devanagari characters.
+    // - Pure Hindi requires Devanagari letters and ZERO Arabic/Urdu letters (ﷺ ligature U+FDFA is allowed).
+    const isPureUrduScript = (text: string, minLetters = 6) => {
+      if (!text || /[\u0900-\u097F]/.test(text)) return false;
+      const letters = text.match(/[\u0621-\u064A\u0671-\u06D3]/g);
+      return Boolean(letters && letters.length >= minLetters);
+    };
+    const isPureHindiDevanagari = (text: string, minLetters = 4) => {
+      if (!text || /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(text)) return false;
+      const letters = text.match(/[\u0900-\u097F]/g);
+      return Boolean(letters && letters.length >= minLetters);
+    };
+    const splitCaptionIntoLines = (text: string): string[] => {
+      const words = text.trim().split(/\s+/).filter(Boolean);
+      if (words.length <= 4) return [text.trim()];
+      const mid = Math.ceil(words.length / 2);
+      return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')].filter(Boolean);
+    };
 
     const normalizedScenes = Array.from({ length: sceneCount }, (_, idx) => {
       const candidate = rawScenes[idx] || null;
@@ -1686,59 +1710,63 @@ ${VISUAL_CATALOG_GUIDE}`,
           ? candidate.sfxCue
           : VALID_SFX_CUES[idx % VALID_SFX_CUES.length];
 
-      const captionText =
+      const hasLiveCaption = Boolean(
         candidate &&
-        typeof candidate.captionText === 'string' &&
-        candidate.captionText.trim().length > 4
-          ? candidate.captionText.trim()
-          : demoScene.captionText;
+          typeof candidate.captionText === 'string' &&
+          candidate.captionText.trim().length > 4
+      );
+
+      // CRITICAL: Never combine a live AI Hindi caption with an unrelated demo Urdu caption!
+      const captionText = hasLiveCaption
+        ? (candidate!.captionText as string).trim()
+        : demoScene.captionText;
 
       const rawCaps =
-        candidate && Array.isArray(candidate.captionLines)
+        hasLiveCaption && candidate && Array.isArray(candidate.captionLines)
           ? candidate.captionLines
               .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
               .map((c) => c.trim())
           : [];
 
-      const captionLines =
-        rawCaps.length >= 2
+      const captionLines = hasLiveCaption
+        ? rawCaps.length >= 2
           ? rawCaps.slice(0, 3)
-          : rawCaps.length === 1
-            ? [rawCaps[0], demoScene.captionLines[1] || '']
-            : demoScene.captionLines;
+          : splitCaptionIntoLines(captionText)
+        : demoScene.captionLines;
 
-      const rawAttribution =
-        candidate && typeof candidate.attribution === 'string' && candidate.attribution.trim()
+      const rawAttribution = hasLiveCaption
+        ? candidate && typeof candidate.attribution === 'string' && candidate.attribution.trim()
           ? candidate.attribution.trim()
-          : demoScene.attribution || '';
+          : ''
+        : demoScene.attribution || '';
 
-      const rawUrduCaption =
-        bilingualHindiUrdu &&
-        candidate &&
-        typeof candidate.urduCaptionText === 'string' &&
-        candidate.urduCaptionText.trim().length > 4 &&
-        isPureUrduScript(candidate.urduCaptionText)
-          ? candidate.urduCaptionText.trim()
-          : bilingualHindiUrdu
-            ? demoScene.urduCaptionText
-            : undefined;
+      let rawUrduCaption: string | undefined;
+      let rawUrduAttr: string | undefined;
+      if (bilingualHindiUrdu) {
+        if (hasLiveCaption) {
+          const candidateUrdu =
+            candidate && typeof candidate.urduCaptionText === 'string'
+              ? candidate.urduCaptionText.trim()
+              : '';
+          rawUrduCaption = isPureUrduScript(candidateUrdu, 6) ? candidateUrdu : '';
 
-      const rawUrduAttr =
-        bilingualHindiUrdu &&
-        candidate &&
-        typeof candidate.urduAttribution === 'string' &&
-        candidate.urduAttribution.trim().length > 2 &&
-        isPureUrduScript(candidate.urduAttribution)
-          ? candidate.urduAttribution.trim()
-          : bilingualHindiUrdu
-            ? demoScene.urduAttribution
-            : undefined;
+          const candidateUrduAttr =
+            candidate && typeof candidate.urduAttribution === 'string'
+              ? candidate.urduAttribution.trim()
+              : '';
+          rawUrduAttr = isPureUrduScript(candidateUrduAttr, 3) ? candidateUrduAttr : '';
+        } else {
+          // Only when the ENTIRE slide fell back to demo do we use the matching demo Urdu pair
+          rawUrduCaption = demoScene.urduCaptionText;
+          rawUrduAttr = demoScene.urduAttribution;
+        }
+      }
 
       return {
         sceneNumber: idx + 1,
         durationSec: sceneDurationSec,
         title:
-          candidate && typeof candidate.title === 'string' && candidate.title.trim()
+          hasLiveCaption && candidate && typeof candidate.title === 'string' && candidate.title.trim()
             ? candidate.title.trim()
             : demoScene.title,
         captionText,
@@ -1753,6 +1781,124 @@ ${VISUAL_CATALOG_GUIDE}`,
         sfxCue,
       };
     });
+
+    // Repair pass for live bilingual Hindi + Urdu quotes (and pure Hindi story/quotes script hygiene):
+    // If ANY slide leaked Urdu letters inside Devanagari Hindi OR is missing/impure in its paired Urdu translation,
+    // ask Gemini to strictly clean the Hindi script and produce an exact 1:1 Urdu translation for those exact slides.
+    if (bilingualHindiUrdu) {
+      const slidesNeedingRepair = normalizedScenes.filter((sc) => {
+        const hindiImpure =
+          !isPureHindiDevanagari(sc.captionText, 4) ||
+          Boolean(sc.attribution && /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(sc.attribution));
+        const urduMissingOrImpure = !sc.urduCaptionText || !isPureUrduScript(sc.urduCaptionText, 6);
+        const urduAttrMissingOrImpure =
+          Boolean(sc.attribution) &&
+          (!sc.urduAttribution || !isPureUrduScript(sc.urduAttribution, 3));
+        return hindiImpure || urduMissingOrImpure || urduAttrMissingOrImpure;
+      });
+
+      if (slidesNeedingRepair.length > 0) {
+        const repairPayload = slidesNeedingRepair.map((sc) => ({
+          sceneNumber: sc.sceneNumber,
+          hindiCaption: sc.captionText,
+          hindiAttribution: sc.attribution || '',
+          currentUrduCaption: sc.urduCaptionText || '',
+          currentUrduAttribution: sc.urduAttribution || '',
+        }));
+
+        const repairRes = await generateWithRetry(ai, {
+          model: GEMINI_MODEL_NAME,
+          contents: `Repair and align these bilingual Islamic quote slides so that Hindi (Devanagari) and Urdu (Nastaliq) communicate 100% the EXACT SAME meaning with strict script purity.
+Rules:
+1. "hindiCaption": Rewrite/preserve the exact quote in 100% pure Devanagari Hindi (हिंदी). Replace ANY leaked Urdu/Arabic script word (such as ظلم -> ज़ुल्म, صبر -> सब्र) with proper Devanagari Hindi. ZERO Arabic/Urdu letters allowed (only ﷺ is permitted).
+2. "urduCaption": Write the EXACT 1-to-1 faithful Urdu Nastaliq translation (اردو) of "hindiCaption" expressing the exact same sentence and meaning. ZERO Devanagari letters allowed.
+3. "hindiAttribution": Pure Devanagari Hindi reference matching the slide (or "" if empty). ZERO Arabic/Urdu letters.
+4. "urduAttribution": Exact 1-to-1 pure Urdu script translation of "hindiAttribution" (or "" if empty). ZERO Devanagari letters.
+
+Slides to repair:
+${JSON.stringify(repairPayload)}`,
+          config: {
+            systemInstruction:
+              'You are a strict bilingual Hindi-Urdu Islamic translator. Both captions must express the exact same meaning with zero script leakage.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                items: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      sceneNumber: { type: Type.INTEGER },
+                      hindiCaption: { type: Type.STRING },
+                      urduCaption: { type: Type.STRING },
+                      hindiAttribution: { type: Type.STRING },
+                      urduAttribution: { type: Type.STRING },
+                    },
+                    required: [
+                      'sceneNumber',
+                      'hindiCaption',
+                      'urduCaption',
+                      'hindiAttribution',
+                      'urduAttribution',
+                    ],
+                  },
+                },
+              },
+              required: ['items'],
+            },
+          },
+        });
+
+        interface RepairedBilingualItem {
+          sceneNumber: number;
+          hindiCaption: string;
+          urduCaption: string;
+          hindiAttribution: string;
+          urduAttribution: string;
+        }
+        const repaired = parseModelJson<{ items?: RepairedBilingualItem[] }>(repairRes.text);
+
+        const byScene = new Map<number, RepairedBilingualItem>();
+        for (const item of repaired.items || []) {
+          if (typeof item.sceneNumber === 'number') {
+            byScene.set(item.sceneNumber, item);
+          }
+        }
+
+        for (const sc of normalizedScenes) {
+          const fix = byScene.get(sc.sceneNumber);
+          if (!fix) continue;
+          if (isPureHindiDevanagari(fix.hindiCaption, 4)) {
+            sc.captionText = fix.hindiCaption.trim();
+            sc.captionLines = splitCaptionIntoLines(sc.captionText);
+          }
+          if (isPureUrduScript(fix.urduCaption, 6)) {
+            sc.urduCaptionText = fix.urduCaption.trim();
+          }
+          if (fix.hindiAttribution && !/[\u0600-\u06FF]/.test(fix.hindiAttribution)) {
+            sc.attribution = fix.hindiAttribution.trim();
+          }
+          if (fix.urduAttribution && isPureUrduScript(fix.urduAttribution, 3)) {
+            sc.urduAttribution = fix.urduAttribution.trim();
+          }
+        }
+      }
+
+      // Final strict parity guard: never ship a live bilingual quote missing pure Urdu or leaking scripts
+      for (const sc of normalizedScenes) {
+        if (!sc.urduCaptionText || !isPureUrduScript(sc.urduCaptionText, 6)) {
+          throw new Error(
+            `Bilingual Urdu translation could not be verified for quote slide ${sc.sceneNumber}. Please retry so Hindi and Urdu captions match accurately.`
+          );
+        }
+        if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(sc.captionText)) {
+          throw new Error(
+            `Hindi script validation detected mixed Arabic/Urdu letters in quote slide ${sc.sceneNumber}. Please retry.`
+          );
+        }
+      }
+    }
 
     const resolvedMood =
       typeof parsed.musicMood === 'string' &&
@@ -1790,40 +1936,6 @@ ${VISUAL_CATALOG_GUIDE}`,
   } catch (err) {
     logGeminiHandlerError('handleShortsStory', err);
     const formatted = formatGeminiError(err);
-    const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
-    if (formatted.status === 429 || formatted.status === 503) {
-      const contentMode: ContentMode = body.contentMode === 'quotes' ? 'quotes' : 'story';
-      const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : 'Islamic Wisdom';
-      const rawLang: OutputLangCode =
-        body.language === 'hi' || body.language === 'ur' || body.language === 'hinglish'
-          ? body.language
-          : 'en';
-      const bilingualHindiUrdu =
-        contentMode === 'quotes' &&
-        (body.bilingualHindiUrdu === true ||
-          (body.bilingualHindiUrdu !== false && rawLang === 'hi'));
-      const mood: (typeof VALID_MUSIC_MOODS)[number] =
-        body.mood === 'desert_oud' || body.mood === 'epic_percussion'
-          ? body.mood
-          : 'sanctuary_ambient';
-      const sceneCount = normalizeSceneCount(body.sceneCount);
-      const rawQuoteDur =
-        typeof body.sceneDurationSec === 'number'
-          ? Math.round(body.sceneDurationSec)
-          : Number(body.sceneDurationSec);
-      return {
-        status: 200,
-        body: buildDemoAnimatedContent(
-          contentMode,
-          rawTopic || 'Islamic Wisdom',
-          bilingualHindiUrdu ? 'hi' : rawLang,
-          mood,
-          sceneCount,
-          bilingualHindiUrdu,
-          Number.isFinite(rawQuoteDur) ? rawQuoteDur : 6
-        ),
-      };
-    }
     return { status: formatted.status, body: { error: formatted.message } };
   }
 }

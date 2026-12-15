@@ -226,6 +226,9 @@ export class LiveShortsAudioController {
     voiceVolume = 0.92
   ) {
     if (!this.ctx || this.ctx.state === 'closed') return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
     const duck = voiceEnabled ? VOICE_DUCK_MUSIC_MULTIPLIER : 1.0;
     if (this.musicGain) {
       const targetMusic = musicEnabled
@@ -265,6 +268,10 @@ export class LiveShortsAudioController {
     const ctx = new AudioCtx();
     this.ctx = ctx;
 
+    // Immediately call ctx.resume() synchronously inside the user click/tap gesture so Android Chrome & iOS Safari unlock audio
+    const resumePromise =
+      ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+
     const duck = hasVoiceTracks ? VOICE_DUCK_MUSIC_MULTIPLIER : 1.0;
     const mGain = ctx.createGain();
     const initialMusicGain = musicEnabled
@@ -282,28 +289,40 @@ export class LiveShortsAudioController {
     vGain.connect(ctx.destination);
     this.voiceGain = vGain;
 
-    const startWall = ctx.currentTime + 0.04;
-    scheduleSoftBackgroundMusic(ctx, mGain, story.musicMood, startTimeSec, remaining, startWall);
+    const scheduleAll = () => {
+      if (this.sessionId !== mySession || !this.ctx || this.ctx.state === 'closed') return;
+      const startWall = ctx.currentTime + 0.04;
+      scheduleSoftBackgroundMusic(ctx, mGain, story.musicMood, startTimeSec, remaining, startWall);
 
-    if (hasVoiceTracks && voiceover?.tracks) {
-      const decodeStartedAt = performance.now();
-      decodeVoiceoverTracksForContext(ctx, voiceover.tracks)
-        .then((decodedBuffers) => {
-          if (this.sessionId !== mySession || !this.ctx || this.ctx.state === 'closed') return;
-          const elapsedDuringDecode = (performance.now() - decodeStartedAt) / 1000;
-          scheduleVoiceoverTracks({
-            ctx,
-            destination: vGain,
-            story,
-            voiceover,
-            decodedBuffers,
-            startOffsetSec: startTimeSec + elapsedDuringDecode,
-            baseTime: ctx.currentTime + 0.02,
+      if (hasVoiceTracks && voiceover?.tracks) {
+        const decodeStartedAt = performance.now();
+        decodeVoiceoverTracksForContext(ctx, voiceover.tracks)
+          .then((decodedBuffers) => {
+            if (this.sessionId !== mySession || !this.ctx || this.ctx.state === 'closed') return;
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            const elapsedDuringDecode = (performance.now() - decodeStartedAt) / 1000;
+            scheduleVoiceoverTracks({
+              ctx,
+              destination: vGain,
+              story,
+              voiceover,
+              decodedBuffers,
+              startOffsetSec: startTimeSec + elapsedDuringDecode,
+              baseTime: ctx.currentTime + 0.02,
+            });
+          })
+          .catch(() => {
+            // Non-fatal: music continues playing cleanly
           });
-        })
-        .catch(() => {
-          // Non-fatal: music continues playing cleanly
-        });
+      }
+    };
+
+    if (ctx.state === 'running') {
+      scheduleAll();
+    } else {
+      resumePromise.then(() => scheduleAll());
     }
   }
 }

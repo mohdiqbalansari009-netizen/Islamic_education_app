@@ -1,4 +1,4 @@
-import { handleVoiceover } from '../server/voiceoverHandler';
+import { handleVoiceover } from '../server/voiceoverHandler.ts';
 
 interface VercelReq {
   method?: string;

@@ -7,7 +7,11 @@ import {
   generateWithRetry,
   getGeminiClient,
   getGeminiTtsClient,
+  isModelInQuotaCooldown,
+  isQuotaExceededError,
+  isTransientGeminiError,
   logGeminiHandlerError,
+  markModelQuotaExhausted,
   parseModelJson,
 } from './geminiService.ts';
 import type { HandlerResult } from './handlers.ts';
@@ -17,9 +21,6 @@ type VoiceoverVoicePreset = 'Charon' | 'Fenrir';
 
 const VALID_MALE_URDU_VOICES = new Set<VoiceoverVoicePreset>(['Charon', 'Fenrir']);
 const SCENES_PER_TTS_BATCH = 8;
-
-// Cooldown cache if primary TTS model hits its daily free-tier quota
-let ttsPrimaryQuotaExhaustedUntil = 0;
 
 interface InputScene {
   sceneNumber: number;
@@ -181,38 +182,61 @@ function splitUrduIntoMeaningfulLines(rawUrduText: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
   const merged: string[] = [];
   for (const clause of rawClauses) {
-    if (merged.length > 0 && clause.length < 14) {
+    if (merged.length > 0 && (clause.length < 16 || wordCount(clause) <= 2)) {
       merged[merged.length - 1] = `${merged[merged.length - 1]} ${clause}`.trim();
-    } else if (merged.length > 0 && merged[merged.length - 1].length < 14) {
+    } else if (
+      merged.length > 0 &&
+      (merged[merged.length - 1].length < 16 || wordCount(merged[merged.length - 1]) <= 2)
+    ) {
       merged[merged.length - 1] = `${merged[merged.length - 1]} ${clause}`.trim();
     } else {
       merged.push(clause);
     }
   }
 
+  const splitEvenlyByChars = (sentence: string): [string, string] => {
+    const words = sentence.split(/\s+/).filter(Boolean);
+    const targetLen = sentence.length / 2;
+    let acc = 0;
+    let splitIdx = Math.max(2, Math.floor(words.length / 2));
+    let bestDiff = Infinity;
+    for (let i = 2; i <= words.length - 2; i++) {
+      acc += words[i - 1].length + 1;
+      const diff = Math.abs(acc - targetLen);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        splitIdx = i;
+      }
+    }
+    return [
+      words.slice(0, splitIdx).join(' ').trim(),
+      words.slice(splitIdx).join(' ').trim(),
+    ];
+  };
+
   if (merged.length === 1) {
     const words = merged[0].split(/\s+/).filter(Boolean);
     if (words.length >= 7) {
-      const targetLen = merged[0].length / 2;
-      let acc = 0;
-      let splitIdx = Math.floor(words.length / 2);
-      let bestDiff = Infinity;
-      for (let i = 1; i < words.length - 1; i++) {
-        acc += words[i - 1].length + 1;
-        const diff = Math.abs(acc - targetLen);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          splitIdx = i;
-        }
-      }
-      return [
-        words.slice(0, splitIdx).join(' ').trim(),
-        words.slice(splitIdx).join(' ').trim(),
-      ].filter(Boolean);
+      return splitEvenlyByChars(merged[0]).filter(Boolean);
     }
     return merged;
+  }
+
+  // If we have 2 lines and one is overly long (>56 chars & >=8 words), balance into up to 3 crisp lines
+  if (merged.length === 2) {
+    const expanded: string[] = [];
+    for (const part of merged) {
+      if (part.length > 56 && wordCount(part) >= 8 && expanded.length < 2) {
+        expanded.push(...splitEvenlyByChars(part));
+      } else {
+        expanded.push(part);
+      }
+    }
+    return expanded.slice(0, 3);
   }
 
   if (merged.length <= 3) {
@@ -503,13 +527,13 @@ async function callGeminiUrduTts(params: {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
 
-  const useFallbackFirst = Date.now() < ttsPrimaryQuotaExhaustedUntil;
-  const modelOrder = useFallbackFirst
-    ? [GEMINI_TTS_FALLBACK_MODEL_NAME]
-    : [GEMINI_TTS_MODEL_NAME, GEMINI_TTS_FALLBACK_MODEL_NAME];
+  const allTtsModels = [GEMINI_TTS_MODEL_NAME, GEMINI_TTS_FALLBACK_MODEL_NAME];
+  const readyTtsModels = allTtsModels.filter((m) => !isModelInQuotaCooldown(m));
+  const modelOrder = readyTtsModels.length > 0 ? readyTtsModels : allTtsModels;
 
   let lastError: unknown;
-  for (const model of modelOrder) {
+  for (let idx = 0; idx < modelOrder.length; idx++) {
+    const model = modelOrder[idx];
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const response = await ttsAi.models.generateContent({
@@ -549,23 +573,26 @@ async function callGeminiUrduTts(params: {
         return Buffer.from(base64Audio, 'base64');
       } catch (err) {
         lastError = err;
-        const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
-        const isQuota =
-          msg.includes('429') ||
-          msg.includes('resource_exhausted') ||
-          msg.includes('quota');
-        if (isQuota && model === GEMINI_TTS_MODEL_NAME) {
-          ttsPrimaryQuotaExhaustedUntil = Date.now() + 15 * 60 * 1000;
-          break; // Immediately switch to GEMINI_TTS_FALLBACK_MODEL_NAME
+        const quotaHit = isQuotaExceededError(err);
+        const transientHit = isTransientGeminiError(err);
+        if (quotaHit) {
+          markModelQuotaExhausted(model, err);
+          if (idx < modelOrder.length - 1) {
+            console.warn(
+              `Urdu TTS model (${model}) hit 429 quota; switching to ${modelOrder[idx + 1]}.`
+            );
+            break;
+          }
         }
-        const isTransient =
-          msg.includes('503') ||
-          msg.includes('500') ||
-          msg.includes('unavailable') ||
-          msg.includes('econnreset');
-        if (attempt === 0 && isTransient) {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (attempt === 0 && transientHit) {
+          await new Promise((resolve) => setTimeout(resolve, 900));
           continue;
+        }
+        if (transientHit && idx < modelOrder.length - 1) {
+          console.warn(
+            `Urdu TTS model (${model}) hit transient error; switching to ${modelOrder[idx + 1]}.`
+          );
+          break;
         }
         throw err;
       }

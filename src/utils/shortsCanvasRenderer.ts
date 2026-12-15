@@ -240,8 +240,8 @@ function bakeImageToUntaintedCanvas(img: HTMLImageElement): HTMLCanvasElement | 
   const natH = img.naturalHeight || img.height;
   if (!natW || !natH) return null;
 
-  // Supersample at 2560px (2x+ native 1080p even with cinema zoom) for crisp sharpness & fast mobile/desktop MP4 export
-  const maxDim = 2560;
+  // Cap cached bitmap long edge at 1920px (full 1080p native resolution) for crisp sharpness & Android RAM safety
+  const maxDim = 1920;
   const scale = Math.min(1, maxDim / Math.max(natW, natH));
   const targetW = Math.max(1, Math.round(natW * scale));
   const targetH = Math.max(1, Math.round(natH * scale));
@@ -1402,6 +1402,42 @@ function drawIslamicFrameAndHud(
   ctx.restore();
 }
 
+function balanceTwoLines(
+  ctx: CanvasRenderingContext2D,
+  words: string[],
+  maxWidth: number
+): [string, string] | null {
+  if (words.length < 3) return null;
+
+  let bestBalanced: { split: number; diff: number; orphanPenalty: number } | null = null;
+  for (let split = 1; split < words.length; split++) {
+    const leftCount = split;
+    const rightCount = words.length - split;
+    const leftText = words.slice(0, split).join(' ');
+    const rightText = words.slice(split).join(' ');
+    const leftW = ctx.measureText(leftText).width;
+    const rightW = ctx.measureText(rightText).width;
+    if (leftW > maxWidth || rightW > maxWidth) continue;
+
+    // Heavily penalize leaving a 1-word orphan on either line when a 2+ word split fits
+    const orphanPenalty = leftCount === 1 || rightCount === 1 ? 10000 : 0;
+    const diff = Math.abs(leftW - rightW);
+    if (
+      !bestBalanced ||
+      orphanPenalty < bestBalanced.orphanPenalty ||
+      (orphanPenalty === bestBalanced.orphanPenalty && diff < bestBalanced.diff)
+    ) {
+      bestBalanced = { split, diff, orphanPenalty };
+    }
+  }
+
+  if (!bestBalanced) return null;
+  return [
+    words.slice(0, bestBalanced.split).join(' '),
+    words.slice(bestBalanced.split).join(' '),
+  ];
+}
+
 function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -1410,20 +1446,53 @@ function wrapLines(
 ): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
+  if (maxLines <= 1) return [words.join(' ')];
+
+  const fullText = words.join(' ');
+  if (ctx.measureText(fullText).width <= maxWidth) {
+    return [fullText];
+  }
+
+  // Greedy pass first (keeping any remaining words on the final allowed line instead of truncating)
   const lines: string[] = [];
   let current = '';
-
-  for (const word of words) {
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
     const candidate = current ? `${current} ${word}` : word;
     if (ctx.measureText(candidate).width <= maxWidth || !current) {
       current = candidate;
-    } else {
+    } else if (lines.length < maxLines - 1) {
       lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
+    } else {
+      // Final allowed line: keep remaining words so subtitles never drop words
+      current = candidate;
     }
   }
   if (current) lines.push(current);
+
+  // Balanced 2-line split to prevent single-word orphans (e.g., Urdu "سامنے" or "کی" alone on line 2)
+  if (lines.length === 2 && words.length >= 3) {
+    const balanced = balanceTwoLines(ctx, words, maxWidth);
+    if (balanced) return balanced;
+  }
+
+  // For 3+ lines, if the final line is an orphan (1 word or <32% of previous line width), rebalance the last two lines
+  if (lines.length >= 3) {
+    const lastIdx = lines.length - 1;
+    const lastWords = lines[lastIdx].split(/\s+/).filter(Boolean);
+    const prevWidth = ctx.measureText(lines[lastIdx - 1]).width;
+    const lastWidth = ctx.measureText(lines[lastIdx]).width;
+    if (lastWords.length === 1 || (prevWidth > 0 && lastWidth < prevWidth * 0.32)) {
+      const combinedWords = [...lines[lastIdx - 1].split(/\s+/).filter(Boolean), ...lastWords];
+      const balancedTail = balanceTwoLines(ctx, combinedWords, maxWidth);
+      if (balancedTail) {
+        lines[lastIdx - 1] = balancedTail[0];
+        lines[lastIdx] = balancedTail[1];
+      }
+    }
+  }
+
   return lines.slice(0, maxLines);
 }
 
@@ -1648,29 +1717,49 @@ function drawAnimatedQuoteCard(
 
     const urduStartY =
       cardY + topOrnamentH + hindiLines.length * hindiLineH + dividerH + urduLineH * 0.46;
-    urduDisplayLines.forEach((entry, idx) => {
-      const line = entry.text;
+    const urduRowLayouts = urduDisplayLines.map((entry, idx) => {
       const lineDelay = 0.09 + idx * 0.05;
       const lineReveal = easeOutCubic(Math.min(1, Math.max(0, (sceneProgress - lineDelay) / 0.20)));
       const lineY = urduStartY + idx * urduLineH + (1 - lineReveal) * 12 * s;
       const isSpokenActive = voiceSyncActive && entry.spokenGroupIndex === activeVoiceState.lineIndex;
       const isSpokenPast = voiceSyncActive && entry.spokenGroupIndex < activeVoiceState.lineIndex;
+      const measuredW = Math.min(cardW - 88 * s, ctx.measureText(entry.text).width);
+      return { entry, lineReveal, lineY, isSpokenActive, isSpokenPast, measuredW };
+    });
 
-      ctx.save();
-      if (isSpokenActive) {
-        const urPillW = Math.min(cardW - 56 * s, ctx.measureText(line).width + 48 * s);
-        const urPillH = urduLineH * 0.80;
-        const urPillGrad = ctx.createLinearGradient(width / 2 - urPillW / 2, lineY, width / 2 + urPillW / 2, lineY);
-        urPillGrad.addColorStop(0, 'rgba(16, 185, 129, 0.10)');
-        urPillGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.25)');
-        urPillGrad.addColorStop(1, 'rgba(16, 185, 129, 0.10)');
+    // Draw ONE unified smooth highlight backdrop behind the active spoken Urdu group (zero overlapping boxes!)
+    if (voiceSyncActive) {
+      const activeRows = urduRowLayouts.filter((r) => r.isSpokenActive);
+      if (activeRows.length > 0) {
+        const maxRowW = Math.max(...activeRows.map((r) => r.measuredW));
+        const groupW = Math.min(cardW - 52 * s, maxRowW + 56 * s);
+        const topY = activeRows[0].lineY - urduLineH * 0.44;
+        const bottomY = activeRows[activeRows.length - 1].lineY + urduLineH * 0.44;
+        const groupH = Math.max(urduLineH * 0.86, bottomY - topY);
+
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        const urPillGrad = ctx.createLinearGradient(
+          width / 2 - groupW / 2,
+          topY,
+          width / 2 + groupW / 2,
+          topY
+        );
+        urPillGrad.addColorStop(0, 'rgba(16, 185, 129, 0.12)');
+        urPillGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.24)');
+        urPillGrad.addColorStop(1, 'rgba(16, 185, 129, 0.12)');
         ctx.fillStyle = urPillGrad;
-        roundRectPath(ctx, width / 2 - urPillW / 2, lineY - urPillH / 2, urPillW, urPillH, 14 * s);
+        roundRectPath(ctx, width / 2 - groupW / 2, topY, groupW, groupH, 16 * s);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(243, 216, 139, 0.42)';
+        ctx.strokeStyle = 'rgba(243, 216, 139, 0.40)';
         ctx.lineWidth = Math.max(1, 1.3 * s);
         ctx.stroke();
+        ctx.restore();
       }
+    }
+
+    urduRowLayouts.forEach(({ entry, lineReveal, lineY, isSpokenActive, isSpokenPast }) => {
+      ctx.save();
       const voiceAlpha = !voiceSyncActive
         ? 0.30 + 0.70 * lineReveal
         : isSpokenActive
@@ -1683,7 +1772,7 @@ function drawAnimatedQuoteCard(
       ctx.shadowBlur = (isSpokenActive ? 20 : 14) * s;
       ctx.shadowOffsetY = 2 * s;
       ctx.fillStyle = isSpokenActive ? '#FFF9DB' : '#FFFFFF';
-      ctx.fillText(line, width / 2, lineY, cardW - 88 * s);
+      ctx.fillText(entry.text, width / 2, lineY, cardW - 88 * s);
       ctx.restore();
     });
 
@@ -1854,31 +1943,46 @@ function drawAnimatedQuoteCard(
     : { lineIndex: -1, lineProgress: 0 };
 
   const startTextY = cardY + topOrnamentH + quoteLineHeight * 0.5;
-  singleDisplayLines.forEach((entry, idx) => {
-    const line = entry.text;
+  const singleRowLayouts = singleDisplayLines.map((entry, idx) => {
     const lineDelay = 0.08 + idx * 0.07;
     const lineReveal = easeOutCubic(Math.min(1, Math.max(0, (sceneProgress - lineDelay) / 0.22)));
     const lineY = startTextY + idx * quoteLineHeight + (1 - lineReveal) * 14 * s;
     const isActive = singleVoiceSync && entry.spokenGroupIndex === singleVoiceState.lineIndex;
     const isPast = singleVoiceSync && entry.spokenGroupIndex < singleVoiceState.lineIndex;
+    const measuredW = Math.min(cardW - 92 * s, ctx.measureText(entry.text).width);
+    return { entry, idx, lineReveal, lineY, isActive, isPast, measuredW };
+  });
 
-    ctx.save();
-    if (isActive) {
-      const pillW = Math.min(cardW - 60 * s, ctx.measureText(line).width + 44 * s);
-      const pillH = quoteLineHeight * 0.84;
-      ctx.fillStyle = 'rgba(243, 216, 139, 0.22)';
-      roundRectPath(ctx, width / 2 - pillW / 2, lineY - pillH / 2, pillW, pillH, 14 * s);
+  // Draw ONE unified highlight panel per active spoken line group (no stacked overlapping borders)
+  if (singleVoiceSync) {
+    const activeRows = singleRowLayouts.filter((r) => r.isActive);
+    if (activeRows.length > 0) {
+      const maxRowW = Math.max(...activeRows.map((r) => r.measuredW));
+      const groupW = Math.min(cardW - 56 * s, maxRowW + 54 * s);
+      const topY = activeRows[0].lineY - quoteLineHeight * 0.44;
+      const bottomY = activeRows[activeRows.length - 1].lineY + quoteLineHeight * 0.44;
+      const groupH = Math.max(quoteLineHeight * 0.86, bottomY - topY);
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = 'rgba(243, 216, 139, 0.20)';
+      roundRectPath(ctx, width / 2 - groupW / 2, topY, groupW, groupH, 16 * s);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(243, 216, 139, 0.44)';
+      ctx.strokeStyle = 'rgba(243, 216, 139, 0.42)';
       ctx.lineWidth = Math.max(1, 1.3 * s);
       ctx.stroke();
+      ctx.restore();
     }
+  }
+
+  singleRowLayouts.forEach(({ entry, idx, lineReveal, lineY, isActive, isPast }) => {
+    ctx.save();
     ctx.globalAlpha =
       opacity * (!singleVoiceSync ? 0.28 + 0.72 * lineReveal : isActive ? 1.0 : isPast ? 0.82 : 0.48);
     ctx.shadowColor = isActive ? 'rgba(243, 216, 139, 0.75)' : 'rgba(0, 0, 0, 0.85)';
     ctx.shadowBlur = (isActive ? 20 : 14) * s;
     ctx.fillStyle = isActive || (!singleVoiceSync && idx === 0) ? '#F9E4A6' : '#FFFFFF';
-    ctx.fillText(line, width / 2, lineY, cardW - 92 * s);
+    ctx.fillText(entry.text, width / 2, lineY, cardW - 92 * s);
     ctx.restore();
   });
 
@@ -1964,11 +2068,11 @@ function drawAnimatedStoryCaptions(
   const boxW = isLandscape ? Math.min(width * 0.80, 1520 * s) : width - 148 * s;
   const boxX = (width - boxW) / 2;
   const fontSize = isLandscape
-    ? Math.round((isRtl ? 38 : 40) * s)
-    : Math.round((isRtl ? 42 : 44) * s);
+    ? Math.round((isRtl ? 36 : 40) * s)
+    : Math.round((isRtl ? 40 : 44) * s);
   const lineHeight = isLandscape
-    ? Math.round((isRtl ? 66 : 58) * s)
-    : Math.round((isRtl ? 74 : 64) * s);
+    ? Math.round((isRtl ? 74 : 58) * s)
+    : Math.round((isRtl ? 84 : 64) * s);
   const fontFamily = isRtl
     ? '"Noto Nastaliq Urdu", "Noto Sans Arabic", serif'
     : '"Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif';
@@ -1995,7 +2099,7 @@ function drawAnimatedStoryCaptions(
     ? getActiveSpokenLineIndex(voiceTrack, sceneLocalTimeSec, voiceSpeed)
     : { lineIndex: -1, lineProgress: 0 };
 
-  const boxPadY = (isLandscape ? (isRtl ? 32 : 26) : isRtl ? 40 : 32) * s;
+  const boxPadY = (isLandscape ? (isRtl ? 34 : 26) : isRtl ? 42 : 32) * s;
   const boxH = displayLines.length * lineHeight + boxPadY * 2;
   const boxY = height * (isLandscape ? 0.75 : 0.66) - boxH / 2 + slideOffsetY;
 
@@ -2018,36 +2122,52 @@ function drawAnimatedStoryCaptions(
   roundRectPath(ctx, boxX + 36 * s, boxY + 11 * s, accentW, 5 * s, 2.5 * s);
   ctx.fill();
 
-  // Synchronized line-by-line highlighting when voiceover is ON, or staggered golden reveal when OFF
-  displayLines.forEach((entry, idx) => {
+  const rowLayouts = displayLines.map((entry, idx) => {
     const lineY = boxY + boxPadY + lineHeight * (idx + 0.5) + 3 * s;
     const isSpokenActive = voiceSyncActive && entry.spokenGroupIndex === activeVoiceState.lineIndex;
     const isSpokenPast = voiceSyncActive && entry.spokenGroupIndex < activeVoiceState.lineIndex;
     const lineReveal = easeOutCubic(
       Math.min(1, Math.max(0, (sceneProgress - idx * 0.09) / 0.22))
     );
+    const measuredW = Math.min(boxW - 64 * s, ctx.measureText(entry.text).width);
+    return { entry, idx, lineY, isSpokenActive, isSpokenPast, lineReveal, measuredW };
+  });
 
-    ctx.save();
-    if (isSpokenActive) {
-      const measuredW = Math.min(boxW - 52 * s, ctx.measureText(entry.text).width + 44 * s);
-      const pillH = lineHeight * 0.86;
+  // Draw ONE unified smooth highlight backdrop behind the active spoken group BEFORE rendering text
+  // (eliminates overlapping borders and cramped single-word Nastaliq pills!)
+  if (voiceSyncActive) {
+    const activeRows = rowLayouts.filter((r) => r.isSpokenActive);
+    if (activeRows.length > 0) {
+      const maxRowW = Math.max(...activeRows.map((r) => r.measuredW));
+      const groupW = Math.min(boxW - 44 * s, maxRowW + 56 * s);
+      const topY = activeRows[0].lineY - lineHeight * 0.44;
+      const bottomY = activeRows[activeRows.length - 1].lineY + lineHeight * 0.44;
+      const groupH = Math.max(lineHeight * 0.86, bottomY - topY);
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
       const hlGrad = ctx.createLinearGradient(
-        width / 2 - measuredW / 2,
-        lineY,
-        width / 2 + measuredW / 2,
-        lineY
+        width / 2 - groupW / 2,
+        topY,
+        width / 2 + groupW / 2,
+        topY
       );
-      hlGrad.addColorStop(0, 'rgba(16, 185, 129, 0.12)');
+      hlGrad.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
       hlGrad.addColorStop(0.5, 'rgba(243, 216, 139, 0.26)');
-      hlGrad.addColorStop(1, 'rgba(16, 185, 129, 0.12)');
+      hlGrad.addColorStop(1, 'rgba(16, 185, 129, 0.14)');
       ctx.fillStyle = hlGrad;
-      roundRectPath(ctx, width / 2 - measuredW / 2, lineY - pillH / 2, measuredW, pillH, 14 * s);
+      roundRectPath(ctx, width / 2 - groupW / 2, topY, groupW, groupH, 16 * s);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(243, 216, 139, 0.45)';
+      ctx.strokeStyle = 'rgba(243, 216, 139, 0.44)';
       ctx.lineWidth = Math.max(1, 1.4 * s);
       ctx.stroke();
+      ctx.restore();
     }
+  }
 
+  // Render crisp Urdu / Hindi text lines cleanly on top of the unified backdrop
+  rowLayouts.forEach(({ entry, idx, lineY, isSpokenActive, isSpokenPast, lineReveal }) => {
+    ctx.save();
     const alphaFactor = !voiceSyncActive
       ? 0.35 + 0.65 * lineReveal
       : isSpokenActive

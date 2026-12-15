@@ -1255,25 +1255,6 @@ STRICT INTEGRITY RULES:
     } catch (geminiErr) {
       logGeminiHandlerError('handleVideoSeo', geminiErr);
       const formatted = formatGeminiError(geminiErr);
-      if (formatted.status === 429 || formatted.status === 503) {
-        return {
-          status: 200,
-          body: buildDemoVideoSeo({
-            topic,
-            title,
-            contentMode,
-            language,
-            sceneTitles,
-            sceneCaptions,
-            visualThemes,
-            durationSec,
-            demoNotice:
-              formatted.status === 429
-                ? 'Gemini free-tier daily quota reached — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.'
-                : 'Gemini AI is temporarily busy — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.',
-          }),
-        };
-      }
       return { status: formatted.status, body: { error: formatted.message } };
     }
   } catch (err) {

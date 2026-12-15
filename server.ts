@@ -24,6 +24,7 @@ app.use((req, res, next) => {
   if (
     req.path.startsWith('/assets/') ||
     req.path.startsWith('/videos/') ||
+    req.path.startsWith('/media/') ||
     req.path.startsWith('/src/assets/')
   ) {
     res.setHeader('Access-Control-Allow-Origin', '*');

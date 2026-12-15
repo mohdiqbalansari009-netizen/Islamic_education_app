@@ -1,4 +1,4 @@
-import { handleVideoSeo } from '../server/videoSeoHandler';
+import { handleVideoSeo } from '../server/videoSeoHandler.ts';
 
 interface VercelReq {
   method?: string;
@@ -30,6 +30,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   if (!parsed.ok) {
     return res.status(400).json({ error: 'Invalid JSON request payload.' });
   }
-  const result = await handleVideoSeo(parsed.data);
-  return res.status(result.status).json(result.body);
+  try {
+    const result = await handleVideoSeo(parsed.data);
+    return res.status(result.status).json(result.body);
+  } catch (err) {
+    console.error('Unhandled /api/video-seo error:', err);
+    return res.status(500).json({ error: 'Internal server error while generating video SEO.' });
+  }
 }

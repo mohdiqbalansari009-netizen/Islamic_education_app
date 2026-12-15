@@ -4,14 +4,27 @@ import {
   GoogleGenAI,
 } from '@google/genai';
 
-export const GEMINI_MODEL_NAME = 'gemini-4-hydrogen';
-export const GEMINI_FALLBACK_MODEL_NAME = 'gemini-3.5-flash-lite';
-export const GEMINI_TTS_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
-export const GEMINI_TTS_FALLBACK_MODEL_NAME = 'gemini-3.8-flash-tts';
+// Verified live against the active GEMINI_API_KEY:
+// - gemini-3.5-flash-lite: healthy live quota (~750ms)
+// - gemini-3.1-flash-lite: healthy live quota (~980ms)
+// - gemini-4-hydrogen: 20 RPD free-tier cap (kept in fallback chain with per-model 429 cooldown)
+export const GEMINI_MODEL_NAME = 'gemini-3.5-flash-lite';
+export const GEMINI_FALLBACK_MODEL_NAME = 'gemini-3.1-flash-lite';
+export const GEMINI_TEXT_MODEL_CHAIN: readonly string[] = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+];
 
-// Brief cooldown when primary model hits a daily 429 quota limit so follow-up
-// requests go straight to the free-tier fallback model without extra latency.
-let primaryQuotaExhaustedUntil = 0;
+// Verified live against the active GEMINI_API_KEY:
+// - gemini-3.8-flash-tts: healthy live quota (~2.1s)
+// - gemini-3.8-flash-lite-tts: 10 RPD free-tier cap (fallback with per-model 429 cooldown)
+export const GEMINI_TTS_MODEL_NAME = 'gemini-3.8-flash-tts';
+export const GEMINI_TTS_FALLBACK_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
+
+// Per-model 429 quota cooldown cache so exhausted models are skipped cleanly
+// without wasting latency on repeated 429 round-trips.
+const modelQuotaCooldownUntil = new Map<string, number>();
 
 // Module-scope TTS client using v1beta (required for speechMetadata & speechConfig in @google/genai >= 3.0)
 let cachedTtsAi: GoogleGenAI | null = null;
@@ -56,8 +69,7 @@ export function getGeminiTtsClient(): GoogleGenAI | null {
   return cachedTtsAi;
 }
 
-
-function isTransientGeminiError(err: unknown): boolean {
+export function isTransientGeminiError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
   return (
     msg.includes('503') ||
@@ -65,7 +77,8 @@ function isTransientGeminiError(err: unknown): boolean {
     msg.includes('high demand') ||
     msg.includes('internal') ||
     msg.includes('500') ||
-    msg.includes('econnreset')
+    msg.includes('econnreset') ||
+    msg.includes('etimedout')
   );
 }
 
@@ -76,6 +89,50 @@ export function isQuotaExceededError(err: unknown): boolean {
     msg.includes('429') ||
     msg.includes('quota')
   );
+}
+
+function isModelNotFoundError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return msg.includes('not_found') || msg.includes('404') || msg.includes('is no longer available');
+}
+
+function parseRetryDelayMs(err: unknown): number | null {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const retrySecMatch = raw.match(/"retryDelay"\s*:\s*"(\d+)s"/i);
+  if (retrySecMatch) {
+    const secs = Number(retrySecMatch[1]);
+    if (Number.isFinite(secs) && secs > 0) {
+      return secs * 1000;
+    }
+  }
+  const retryTextMatch = raw.match(/retry in\s+(\d+)h(\d+)m/i);
+  if (retryTextMatch) {
+    const hours = Number(retryTextMatch[1]);
+    const mins = Number(retryTextMatch[2]);
+    if (Number.isFinite(hours) && Number.isFinite(mins)) {
+      return (hours * 3600 + mins * 60) * 1000;
+    }
+  }
+  return null;
+}
+
+export function isModelInQuotaCooldown(model: string): boolean {
+  const until = modelQuotaCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelQuotaCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+export function markModelQuotaExhausted(model: string, err?: unknown): void {
+  const parsedMs = err ? parseRetryDelayMs(err) : null;
+  // Clamp between 5 minutes and 60 minutes in-process so recovery stays responsive
+  const cooldownMs = parsedMs
+    ? Math.max(5 * 60 * 1000, Math.min(60 * 60 * 1000, parsedMs))
+    : 15 * 60 * 1000;
+  modelQuotaCooldownUntil.set(model, Date.now() + cooldownMs);
 }
 
 async function generateWithSingleModelRetry(
@@ -89,7 +146,7 @@ async function generateWithSingleModelRetry(
     } catch (err) {
       lastError = err;
       if (attempt === 0 && isTransientGeminiError(err)) {
-        await new Promise((resolve) => setTimeout(resolve, 1200));
+        await new Promise((resolve) => setTimeout(resolve, 900));
         continue;
       }
       throw err;
@@ -99,41 +156,59 @@ async function generateWithSingleModelRetry(
 }
 
 /**
- * Calls ai.models.generateContent with:
- * 1. A graceful backoff retry on transient upstream 503/500 spikes.
- * 2. Automatic fallback from gemini-4-hydrogen to gemini-3.5-flash-lite if the
- *    primary model hits a 429 RESOURCE_EXHAUSTED quota limit.
+ * Calls ai.models.generateContent across verified available models with:
+ * 1. Per-model 429 quota cooldown so exhausted free-tier models are skipped immediately.
+ * 2. Transient 503/500 retry with backoff on the active model.
+ * 3. Automatic cascade across GEMINI_TEXT_MODEL_CHAIN when a model hits 429, 503, or 404.
+ * If all models fail, rethrows the real error so callers return an honest HTTP error.
  */
 export async function generateWithRetry(
   ai: GoogleGenAI,
   params: GenerateContentParameters
 ): Promise<GenerateContentResponse> {
-  const isPrimaryModel = params.model === GEMINI_MODEL_NAME;
+  const requestedModel = typeof params.model === 'string' && params.model ? params.model : GEMINI_MODEL_NAME;
+  const fullOrder = Array.from(new Set([requestedModel, ...GEMINI_TEXT_MODEL_CHAIN]));
 
-  if (isPrimaryModel && Date.now() < primaryQuotaExhaustedUntil) {
-    return generateWithSingleModelRetry(ai, {
-      ...params,
-      model: GEMINI_FALLBACK_MODEL_NAME,
-    });
-  }
+  const readyModels = fullOrder.filter((m) => !isModelInQuotaCooldown(m));
+  const candidateModels =
+    readyModels.length > 0
+      ? readyModels
+      : [...fullOrder].sort(
+          (a, b) => (modelQuotaCooldownUntil.get(a) ?? 0) - (modelQuotaCooldownUntil.get(b) ?? 0)
+        );
 
-  try {
-    return await generateWithSingleModelRetry(ai, params);
-  } catch (err) {
-    if (isPrimaryModel && (isQuotaExceededError(err) || isTransientGeminiError(err))) {
-      if (isQuotaExceededError(err)) {
-        primaryQuotaExhaustedUntil = Date.now() + 10 * 60 * 1000;
-      }
-      console.warn(
-        `Gemini primary model (${GEMINI_MODEL_NAME}) returned temporary error; retrying with ${GEMINI_FALLBACK_MODEL_NAME}.`
-      );
-      return generateWithSingleModelRetry(ai, {
+  let lastError: unknown;
+  for (let idx = 0; idx < candidateModels.length; idx++) {
+    const model = candidateModels[idx];
+    try {
+      return await generateWithSingleModelRetry(ai, {
         ...params,
-        model: GEMINI_FALLBACK_MODEL_NAME,
+        model,
       });
+    } catch (err) {
+      lastError = err;
+      const quotaHit = isQuotaExceededError(err);
+      const transientHit = isTransientGeminiError(err);
+      const notFoundHit = isModelNotFoundError(err);
+
+      if (quotaHit) {
+        markModelQuotaExhausted(model, err);
+      }
+
+      const hasNextModel = idx < candidateModels.length - 1;
+      if (hasNextModel && (quotaHit || transientHit || notFoundHit)) {
+        const nextModel = candidateModels[idx + 1];
+        console.warn(
+          `Gemini model (${model}) failed (${quotaHit ? '429 quota' : transientHit ? '503/500 transient' : '404 unavailable'}); trying fallback model (${nextModel}).`
+        );
+        continue;
+      }
+
+      throw err;
     }
-    throw err;
   }
+
+  throw lastError;
 }
 
 /**
@@ -154,7 +229,6 @@ export function parseModelJson<T>(rawText: string | undefined): T {
   try {
     return JSON.parse(cleaned) as T;
   } catch {
-    // Attempt to extract first top-level JSON object if surrounded by extra text
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start !== -1 && end > start) {
@@ -172,36 +246,47 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
   const rawMessage = err instanceof Error ? err.message : String(err ?? '');
   const lower = rawMessage.toLowerCase();
 
-  if (lower.includes('api_key_invalid') || lower.includes('permission_denied') || lower.includes('403') || lower.includes('401')) {
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('permission_denied') ||
+    lower.includes('403') ||
+    lower.includes('401')
+  ) {
     return {
       status: 403,
       message:
-        'Gemini API key was rejected (401/403). Please verify GEMINI_API_KEY in Settings > Secrets or your Vercel Environment Variables.',
+        'Gemini API key was rejected (HTTP 401/403). Please verify GEMINI_API_KEY in Settings > Secrets or your deployment Environment Variables.',
     };
   }
   if (lower.includes('resource_exhausted') || lower.includes('429') || lower.includes('quota')) {
+    const retryMs = parseRetryDelayMs(err);
+    const retryHint = retryMs
+      ? retryMs >= 3600_000
+        ? ` Estimated reset: ~${Math.round(retryMs / 3600_000)}h.`
+        : ` Retry in ~${Math.max(1, Math.ceil(retryMs / 60_000))} min.`
+      : '';
     return {
       status: 429,
-      message:
-        'Gemini API free-tier quota limit reached (429). Please retry shortly, or select a billing-enabled API key in Settings > Secrets for higher limits.',
+      message: `Gemini API quota limit reached (HTTP 429 RESOURCE_EXHAUSTED).${retryHint} Please wait for quota reset or attach a billing-enabled GEMINI_API_KEY in Settings > Secrets.`,
     };
   }
   if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
     return {
       status: 503,
       message:
-        'Gemini AI is temporarily experiencing high demand (503). Please retry in a few seconds.',
+        'Gemini AI servers are temporarily overloaded (HTTP 503 UNAVAILABLE) across all available models. Please wait a few seconds and retry.',
     };
   }
-  if (lower.includes('not_found') || lower.includes('404')) {
+  if (lower.includes('not_found') || lower.includes('404') || lower.includes('is no longer available')) {
     return {
       status: 502,
-      message: 'Configured Gemini AI model is temporarily unavailable. Please try again shortly.',
+      message:
+        'Configured Gemini AI model was not found or is unavailable for this API key (HTTP 404/502).',
     };
   }
   return {
     status: 500,
-    message: rawMessage || 'Unexpected error while generating AI content. Please try again.',
+    message: rawMessage || 'Unexpected server error while generating AI content. Please try again.',
   };
 }
 

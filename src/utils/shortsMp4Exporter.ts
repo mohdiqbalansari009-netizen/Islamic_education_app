@@ -1,4 +1,12 @@
-import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { registerAacEncoder } from '@mediabunny/aac-encoder';
+import {
+  AudioBufferSource,
+  BufferTarget,
+  canEncodeAudio,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+} from 'mediabunny';
 import {
   AnimatedAspectRatio,
   AnimatedContentMode,
@@ -54,6 +62,46 @@ export interface ExportVideoResult {
   engine: 'webcodecs_mp4' | 'mediarecorder_mp4' | 'mediarecorder_webm';
 }
 
+interface SelectedAvcConfig {
+  codec: string;
+  hardwareAcceleration: 'no-preference' | 'prefer-software';
+  bitrate: number;
+}
+
+let aacEncoderInitPromise: Promise<boolean> | null = null;
+
+/**
+ * Ensures genuine AAC-LC (mp4a.40.2) audio encoding is available for MP4 export.
+ * Uses native WebCodecs AAC when available, otherwise registers Mediabunny's WASM libavcodec AAC-LC encoder.
+ * NEVER falls back to Opus inside an MP4 container (Opus-in-MP4 breaks Android Gallery, WhatsApp, and MediaPlayer).
+ */
+async function ensureAacLcEncoderReady(): Promise<boolean> {
+  if (!aacEncoderInitPromise) {
+    aacEncoderInitPromise = (async () => {
+      const probeOptions = {
+        sampleRate: 48000,
+        numberOfChannels: 2,
+        bitrate: 128_000,
+      };
+      try {
+        if (await canEncodeAudio('aac', probeOptions)) {
+          return true;
+        }
+      } catch {
+        // Native WebCodecs AAC unavailable on this platform — load WASM AAC-LC encoder below
+      }
+      try {
+        registerAacEncoder();
+        return await canEncodeAudio('aac', probeOptions);
+      } catch (err) {
+        console.warn('WASM AAC-LC encoder registration failed:', err);
+        return false;
+      }
+    })();
+  }
+  return aacEncoderInitPromise;
+}
+
 function buildSafeFilename(
   contentMode: AnimatedContentMode,
   title: string,
@@ -71,106 +119,53 @@ function buildSafeFilename(
   return `${prefix}-${width}x${height}-${Math.round(durationSec)}s-${slug || contentMode}.${ext}`;
 }
 
-async function selectSupportedAvcCodec(
+/**
+ * Selects an Android-universal H.264 (AVC) profile and bitrate.
+ * Prefers Main Profile Level 4.2 and Baseline Profile Level 4.2 (universally supported across
+ * Android MediaCodec, WhatsApp, YouTube Shorts, Instagram, and iOS), with automatic software
+ * encoder fallback when portrait 1080×1920 hardware encoding is unsupported on mobile chips.
+ */
+async function selectSupportedAvcConfig(
   width: number,
-  height: number
-): Promise<string | null> {
+  height: number,
+  preferSoftwareOnly = false
+): Promise<SelectedAvcConfig | null> {
   if (typeof VideoEncoder === 'undefined') return null;
+
   const candidates = [
-    'avc1.64002a', // High Profile Level 4.2 (supports 1080p@30 both portrait & landscape)
-    'avc1.640028', // High Profile Level 4.0
-    'avc1.4d002a', // Main Profile Level 4.2
-    'avc1.42002a', // Baseline Profile Level 4.2
-    'avc1.42E01E', // Baseline fallback
+    'avc1.4d002a', // Main Profile Level 4.2 — universal Android/iOS/YouTube Shorts H.264 compatibility
+    'avc1.42002a', // Baseline Profile Level 4.2 — budget Android MediaCodec fallback
+    'avc1.64002a', // High Profile Level 4.2
+    'avc1.4d0028', // Main Profile Level 4.0
+    'avc1.42E01E', // Baseline Level 3.0 fallback
   ];
-  const targetBitrate = width > height ? 10_000_000 : 8_000_000;
-  for (const codec of candidates) {
-    try {
-      const support = await VideoEncoder.isConfigSupported({
-        codec,
-        width,
-        height,
-        bitrate: targetBitrate,
-        framerate: EXPORT_FPS,
-      });
-      if (support.supported) return codec;
-    } catch {
-      // try next codec
-    }
-  }
-  return null;
-}
 
-interface SelectedAudioCodec {
-  webcodecs: 'mp4a.40.2' | 'opus';
-  muxer: 'aac' | 'opus';
-}
+  // Android-friendly bitrates: 5 Mbps for portrait 1080×1920, 7.5 Mbps for landscape 1920×1080
+  const targetBitrate = width > height ? 7_500_000 : 5_000_000;
+  const accelOrder: Array<'no-preference' | 'prefer-software'> = preferSoftwareOnly
+    ? ['prefer-software']
+    : ['no-preference', 'prefer-software'];
 
-async function selectSupportedAudioCodec(): Promise<SelectedAudioCodec | null> {
-  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
-    return null;
-  }
-  const candidates: SelectedAudioCodec[] = [
-    { webcodecs: 'mp4a.40.2', muxer: 'aac' },
-    { webcodecs: 'opus', muxer: 'opus' },
-  ];
-  for (const candidate of candidates) {
-    try {
-      const support = await AudioEncoder.isConfigSupported({
-        codec: candidate.webcodecs,
-        sampleRate: 48000,
-        numberOfChannels: 2,
-        bitrate: 128_000,
-      });
-      if (support.supported) {
-        return candidate;
+  for (const hardwareAcceleration of accelOrder) {
+    for (const codec of candidates) {
+      try {
+        const support = await VideoEncoder.isConfigSupported({
+          codec,
+          width,
+          height,
+          bitrate: targetBitrate,
+          framerate: EXPORT_FPS,
+          hardwareAcceleration,
+        });
+        if (support.supported) {
+          return { codec, hardwareAcceleration, bitrate: targetBitrate };
+        }
+      } catch {
+        // try next codec / acceleration mode
       }
-    } catch {
-      // try next codec
     }
   }
   return null;
-}
-
-async function encodeAudioBufferForMp4(
-  audioBuffer: AudioBuffer,
-  audioEncoder: AudioEncoder,
-  signal?: AbortSignal
-): Promise<void> {
-  const sampleRate = audioBuffer.sampleRate;
-  const numberOfChannels = audioBuffer.numberOfChannels;
-  const totalFrames = audioBuffer.length;
-  // 960 samples @ 48kHz = 20ms exact Opus frame boundary (also works cleanly for AAC)
-  const chunkFrames = 960;
-
-  const ch0 = audioBuffer.getChannelData(0);
-  const ch1 = numberOfChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
-
-  for (let offset = 0; offset < totalFrames; offset += chunkFrames) {
-    if (signal?.aborted) {
-      throw new Error('Export cancelled.');
-    }
-    const count = Math.min(chunkFrames, totalFrames - offset);
-    const planar = new Float32Array(count * 2);
-    planar.set(ch0.subarray(offset, offset + count), 0);
-    planar.set(ch1.subarray(offset, offset + count), count);
-
-    const timestampUs = Math.round((offset / sampleRate) * 1_000_000);
-    const audioData = new AudioData({
-      format: 'f32-planar',
-      sampleRate,
-      numberOfFrames: count,
-      numberOfChannels: 2,
-      timestamp: timestampUs,
-      data: planar,
-    });
-    audioEncoder.encode(audioData);
-    audioData.close();
-
-    if (offset % (chunkFrames * 60) === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-    }
-  }
 }
 
 async function exportWithWebCodecsMp4(params: {
@@ -180,7 +175,7 @@ async function exportWithWebCodecsMp4(params: {
   musicEnabled: boolean;
   musicVolume: number;
   voiceover?: VoiceoverMixOptions;
-  avcCodec: string;
+  avcConfig: SelectedAvcConfig;
   signal?: AbortSignal;
   onProgress: (info: ExportProgressInfo) => void;
 }): Promise<ExportVideoResult> {
@@ -191,7 +186,7 @@ async function exportWithWebCodecsMp4(params: {
     musicEnabled,
     musicVolume,
     voiceover,
-    avcCodec,
+    avcConfig,
     signal,
     onProgress,
   } = params;
@@ -216,73 +211,26 @@ async function exportWithWebCodecsMp4(params: {
         : `Preparing video track (${totalDurationSec.toFixed(1)}s)...`,
   });
 
-  const audioCodec = wantsAudio ? await selectSupportedAudioCodec() : null;
-  const mixedAudio = audioCodec
-    ? await renderOfflineShortsAudioMix({
-        story,
-        musicEnabled,
-        musicVolume,
-        voiceover,
-      })
-    : null;
-  const includeAudio = Boolean(audioCodec && mixedAudio);
+  const aacReady = wantsAudio ? await ensureAacLcEncoderReady() : false;
+  if (wantsAudio && !aacReady) {
+    throw new Error(
+      'AAC-LC audio encoder could not be initialized for Android-compatible MP4 export.'
+    );
+  }
+
+  const mixedAudio =
+    wantsAudio && aacReady
+      ? await renderOfflineShortsAudioMix({
+          story,
+          musicEnabled,
+          musicVolume,
+          voiceover,
+        })
+      : null;
+  const includeAudio = Boolean(aacReady && mixedAudio);
 
   if (signal?.aborted) {
     throw new Error('Export cancelled.');
-  }
-
-  const target = new ArrayBufferTarget();
-  const muxer = new Muxer({
-    target,
-    video: {
-      codec: 'avc',
-      width,
-      height,
-    },
-    audio:
-      includeAudio && audioCodec
-        ? {
-            codec: audioCodec.muxer,
-            numberOfChannels: 2,
-            sampleRate: 48000,
-          }
-        : undefined,
-    fastStart: 'in-memory',
-    firstTimestampBehavior: 'offset',
-  });
-
-  let encoderError: Error | null = null;
-  const videoEncoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-    error: (err) => {
-      encoderError = err instanceof Error ? err : new Error(String(err));
-    },
-  });
-
-  const targetBitrate = width > height ? 10_000_000 : 8_000_000;
-  videoEncoder.configure({
-    codec: avcCodec,
-    width,
-    height,
-    bitrate: targetBitrate,
-    framerate: EXPORT_FPS,
-    avc: { format: 'avc' },
-  });
-
-  let audioEncoder: AudioEncoder | null = null;
-  if (includeAudio && mixedAudio && audioCodec) {
-    audioEncoder = new AudioEncoder({
-      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-      error: (err) => {
-        encoderError = err instanceof Error ? err : new Error(String(err));
-      },
-    });
-    audioEncoder.configure({
-      codec: audioCodec.webcodecs,
-      sampleRate: 48000,
-      numberOfChannels: 2,
-      bitrate: 128_000,
-    });
   }
 
   const canvas = document.createElement('canvas');
@@ -293,8 +241,35 @@ async function exportWithWebCodecsMp4(params: {
     throw new Error(`Could not initialize ${width}×${height} Canvas context.`);
   }
 
+  const target = new BufferTarget();
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+    target,
+  });
+
+  const videoSource = new CanvasSource(canvas, {
+    codec: 'avc',
+    fullCodecString: avcConfig.codec,
+    bitrate: avcConfig.bitrate,
+    keyFrameInterval: 2,
+    hardwareAcceleration: avcConfig.hardwareAcceleration,
+    latencyMode: 'quality',
+  });
+  output.addVideoTrack(videoSource, { frameRate: EXPORT_FPS });
+
+  let audioSource: AudioBufferSource | null = null;
+  if (includeAudio && mixedAudio) {
+    audioSource = new AudioBufferSource({
+      codec: 'aac',
+      bitrate: 128_000,
+    });
+    output.addAudioTrack(audioSource);
+  }
+
+  await output.start();
+
   const totalFrames = Math.max(EXPORT_FPS, Math.round(totalDurationSec * EXPORT_FPS));
-  const frameDurationUs = Math.round(1_000_000 / EXPORT_FPS);
+  const frameDurationSec = 1 / EXPORT_FPS;
 
   // Pause all background videos before deterministic frame-by-frame seeking
   for (const media of Object.values(imageMap)) {
@@ -310,7 +285,6 @@ async function exportWithWebCodecsMp4(params: {
       if (signal?.aborted) {
         throw new Error('Export cancelled.');
       }
-      if (encoderError) throw encoderError;
 
       const timeSec = frameIdx / EXPORT_FPS;
       const { slice } = getSceneSliceAtTime(story, timeSec, voiceover);
@@ -333,7 +307,7 @@ async function exportWithWebCodecsMp4(params: {
         if (isVideoMedia(prevMedia) && prevMedia !== activeMedia) {
           await seekVideoToTime(
             prevMedia,
-            Math.max(0, (prevSlice?.endSec ?? timeSec) - 1 / EXPORT_FPS)
+            Math.max(0, (prevSlice?.endSec ?? timeSec) - frameDurationSec)
           );
         }
       }
@@ -347,20 +321,11 @@ async function exportWithWebCodecsMp4(params: {
 
       renderAnimatedShortFrame(ctx, width, height, story, imageMap, timeSec, voiceover);
 
-      const frame = new VideoFrame(canvas, {
-        timestamp: frameIdx * frameDurationUs,
-        duration: frameDurationUs,
-      });
       const keyFrame = frameIdx % (EXPORT_FPS * 2) === 0;
-      videoEncoder.encode(frame, { keyFrame });
-      frame.close();
+      await videoSource.add(timeSec, frameDurationSec, { keyFrame });
 
       if (frameIdx % 12 === 0) {
-        while (videoEncoder.encodeQueueSize > 10) {
-          if (signal?.aborted) throw new Error('Export cancelled.');
-          await new Promise((r) => setTimeout(r, 8));
-        }
-        const pct = 8 + Math.round((frameIdx / totalFrames) * 78);
+        const pct = 8 + Math.round((frameIdx / totalFrames) * 76);
         onProgress({
           stage: 'rendering',
           percent: pct,
@@ -370,37 +335,40 @@ async function exportWithWebCodecsMp4(params: {
       }
     }
 
-    if (audioEncoder && mixedAudio) {
+    videoSource.close();
+
+    if (audioSource && mixedAudio) {
+      if (signal?.aborted) {
+        throw new Error('Export cancelled.');
+      }
       onProgress({
         stage: 'muxing',
-        percent: 90,
+        percent: 88,
         label: hasVoiceTracks
-          ? `Encoding AI voiceover & music (${totalDurationSec.toFixed(1)}s)...`
-          : `Encoding background music (${totalDurationSec.toFixed(1)}s)...`,
+          ? `Encoding AAC-LC Urdu voiceover & music (${totalDurationSec.toFixed(1)}s)...`
+          : `Encoding AAC-LC background music (${totalDurationSec.toFixed(1)}s)...`,
       });
-      await encodeAudioBufferForMp4(mixedAudio, audioEncoder, signal);
-      await audioEncoder.flush();
-      audioEncoder.close();
-      audioEncoder = null;
+      await audioSource.add(mixedAudio);
+      audioSource.close();
     }
 
     onProgress({
       stage: 'muxing',
       percent: 96,
-      label: `Finalizing ${dimLabel} MP4...`,
+      label: `Finalizing Android-compatible ${dimLabel} MP4 (H.264 + AAC-LC)...`,
     });
 
-    await videoEncoder.flush();
-    videoEncoder.close();
-    if (encoderError) throw encoderError;
+    await output.finalize();
+    if (!target.buffer) {
+      throw new Error('MP4 finalization produced an empty buffer.');
+    }
 
-    muxer.finalize();
     const blob = new Blob([target.buffer], { type: 'video/mp4' });
 
     onProgress({
       stage: 'muxing',
       percent: 100,
-      label: `MP4 Ready (${dimLabel})`,
+      label: `MP4 Ready (${dimLabel} · H.264 + AAC-LC)`,
     });
 
     return {
@@ -423,16 +391,7 @@ async function exportWithWebCodecsMp4(params: {
       engine: 'webcodecs_mp4',
     };
   } catch (err) {
-    try {
-      if (videoEncoder.state !== 'closed') videoEncoder.close();
-    } catch {
-      // ignore cleanup error
-    }
-    try {
-      if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
-    } catch {
-      // ignore cleanup error
-    }
+    await output.cancel().catch(() => {});
     throw err;
   }
 }
@@ -471,7 +430,13 @@ async function exportWithMediaRecorderFallback(params: {
     (hasVoiceTracks && (voiceover?.volume ?? 0.92) > 0.005) ||
     (musicEnabled && musicVolume > 0.005);
 
-  const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
+  // STRICT ANDROID RULE: Only record .mp4 via MediaRecorder when the browser explicitly supports H.264 + AAC-LC (mp4a.40.2).
+  // Never use bare 'video/mp4' (which Chrome can silently populate with Opus audio inside MP4).
+  const mp4Candidates = [
+    'video/mp4;codecs=avc1.4d002a,mp4a.40.2',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=avc1,mp4a.40.2',
+  ];
   const webmCandidates = [
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
@@ -545,6 +510,10 @@ async function exportWithMediaRecorderFallback(params: {
 
   if (mixedAudio && AudioCtx && wantsAudio) {
     audioCtx = new AudioCtx();
+    // Explicitly resume AudioContext so Android Chrome & iOS Safari never record silence from a suspended context
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume().catch(() => {});
+    }
     const dest = audioCtx.createMediaStreamDestination();
     const src = audioCtx.createBufferSource();
     src.buffer = mixedAudio;
@@ -558,7 +527,7 @@ async function exportWithMediaRecorderFallback(params: {
   const chunks: BlobPart[] = [];
   const recorder = new MediaRecorder(stream, {
     mimeType: selectedMime,
-    videoBitsPerSecond: 6_500_000,
+    videoBitsPerSecond: width > height ? 7_000_000 : 5_000_000,
   });
 
   recorder.ondataavailable = (e) => {
@@ -664,9 +633,8 @@ async function ensureExportFontsLoaded(): Promise<void> {
 }
 
 /**
- * Exports a real, playable 1080×1920 (9:16 Shorts) OR 1920×1080 (16:9 Long Video)
- * MP4 containing all animated visuals, bilingual Hindi + Urdu Nastaliq subtitles,
- * synchronized line-by-line highlights, transitions, optional AI voiceover, and soft background music.
+ * Exports a real, Android-compatible 1080×1920 (9:16 Shorts) OR 1920×1080 (16:9 Long Video)
+ * MP4 using H.264 (AVC Main/Baseline) video + genuine AAC-LC (mp4a.40.2) audio — NEVER Opus-in-MP4.
  */
 export async function exportAnimatedShortMp4(params: {
   story: AnimatedShortStory;
@@ -728,21 +696,44 @@ export async function exportAnimatedShortMp4(params: {
   };
 
   try {
-    const avcCodec = await selectSupportedAvcCodec(width, height);
+    const avcConfig = await selectSupportedAvcConfig(width, height, false);
 
-    if (avcCodec && typeof VideoFrame !== 'undefined') {
+    if (avcConfig && typeof VideoFrame !== 'undefined') {
       try {
         return await exportWithWebCodecsMp4({
           ...params,
           imageMap: exportImageMap,
           aspectRatio,
-          avcCodec,
+          avcConfig,
         });
       } catch (err) {
         if (params.signal?.aborted) throw err;
-        console.warn('WebCodecs MP4 export failed, switching to MediaRecorder fallback:', err);
+        // On some Android devices, hardware portrait 1080×1920 H.264 fails mid-init; retry once with software H.264!
+        if (avcConfig.hardwareAcceleration !== 'prefer-software') {
+          const softwareAvc = await selectSupportedAvcConfig(width, height, true);
+          if (softwareAvc) {
+            try {
+              console.warn(
+                'Hardware H.264 MP4 encode failed, retrying with Android-safe software H.264 + AAC-LC:',
+                err
+              );
+              return await exportWithWebCodecsMp4({
+                ...params,
+                imageMap: exportImageMap,
+                aspectRatio,
+                avcConfig: softwareAvc,
+              });
+            } catch (swErr) {
+              if (params.signal?.aborted) throw swErr;
+              console.warn('Software WebCodecs MP4 export failed, switching to MediaRecorder fallback:', swErr);
+            }
+          }
+        } else {
+          console.warn('WebCodecs MP4 export failed, switching to MediaRecorder fallback:', err);
+        }
       }
     }
+
     return await exportWithMediaRecorderFallback({
       ...params,
       imageMap: exportImageMap,

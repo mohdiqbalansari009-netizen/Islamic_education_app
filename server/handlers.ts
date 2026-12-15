@@ -2,6 +2,9 @@ import { Type } from '@google/genai';
 import {
   formatGeminiError,
   GEMINI_MODEL_NAME,
+  GEMINI_TEXT_MODEL_CHAIN,
+  GEMINI_TTS_FALLBACK_MODEL_NAME,
+  GEMINI_TTS_MODEL_NAME,
   generateWithRetry,
   getGeminiClient,
   isGeminiConfigured,
@@ -54,6 +57,8 @@ export function handleHealth(): HandlerResult {
       geminiConfigured: isGeminiConfigured(),
       youtubeApiConfigured: isYouTubeApiConfigured(),
       mode: isGeminiConfigured() ? 'live_ai' : 'demo_mode',
+      textModels: GEMINI_TEXT_MODEL_CHAIN,
+      ttsModels: [GEMINI_TTS_MODEL_NAME, GEMINI_TTS_FALLBACK_MODEL_NAME],
       endpoints: [
         '/api/health',
         '/api/seo',
@@ -226,21 +231,6 @@ STRICT RULES:
     } catch (geminiErr) {
       logGeminiHandlerError('handleSeo', geminiErr);
       const formatted = formatGeminiError(geminiErr);
-      if (formatted.status === 429 || formatted.status === 503) {
-        return {
-          status: 200,
-          body: buildDemoSeoResponse({
-            topic: topic.trim(),
-            format: normalizedFormat,
-            outputLang: normalizedLang,
-            niche: nicheStr,
-            demoNotice:
-              formatted.status === 429
-                ? 'Gemini free-tier daily quota reached — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.'
-                : 'Gemini AI is temporarily busy — generated smart bilingual Hindi + Urdu YouTube SEO in Built-in Mode.',
-          }),
-        };
-      }
       return { status: formatted.status, body: { error: formatted.message } };
     }
   } catch (err) {
@@ -918,6 +908,146 @@ ${toolInstructions[toolId]}
 
 ${shortsSchemaNote}`;
 
+    const needsScenePrompts = [
+      'quran_seo',
+      'sahih_hadith',
+      'islamic_history',
+      'seerat_studio',
+      'jummah_special',
+      'islamic_shorts',
+    ].includes(toolId);
+    const needsShortsPages = toolId === 'islamic_shorts';
+    const needsThumbnail = toolId !== 'hi_ur_converter';
+    const needsTransliteration = toolId === 'hi_ur_converter' || toolId === 'naat_seo';
+    const needsReferences = toolId !== 'hi_ur_converter' && toolId !== 'islamic_thumbnail';
+
+    const schemaProperties: Record<string, unknown> = {
+      headline: { type: Type.STRING },
+      primaryContent: { type: Type.STRING },
+      titles: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            angle: { type: Type.STRING },
+          },
+          required: ['title', 'angle'],
+        },
+      },
+      description: { type: Type.STRING },
+      hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
+      tags: { type: Type.ARRAY, items: { type: Type.STRING } },
+      practicalTips: { type: Type.ARRAY, items: { type: Type.STRING } },
+      whatsappShareText: { type: Type.STRING },
+    };
+
+    const requiredFields = [
+      'headline',
+      'primaryContent',
+      'titles',
+      'description',
+      'hashtags',
+      'tags',
+      'practicalTips',
+      'whatsappShareText',
+    ];
+
+    if (needsReferences) {
+      schemaProperties.arabicNote = { type: Type.STRING };
+      schemaProperties.sourceClassification = { type: Type.STRING };
+      schemaProperties.unverifiedWarning = { type: Type.STRING };
+      schemaProperties.references = {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            sourceType: { type: Type.STRING },
+            citation: { type: Type.STRING },
+            authenticityLabel: { type: Type.STRING },
+            notes: { type: Type.STRING },
+          },
+          required: ['sourceType', 'citation', 'authenticityLabel', 'notes'],
+        },
+      };
+      requiredFields.push('arabicNote', 'sourceClassification', 'unverifiedWarning', 'references');
+    }
+
+    if (needsScenePrompts) {
+      schemaProperties.scenePrompts = {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            timestamp: { type: Type.STRING },
+            visualPrompt: { type: Type.STRING },
+            cameraCue: { type: Type.STRING },
+            audioCue: { type: Type.STRING },
+          },
+          required: ['timestamp', 'visualPrompt', 'cameraCue', 'audioCue'],
+        },
+      };
+      requiredFields.push('scenePrompts');
+    }
+
+    if (needsShortsPages) {
+      schemaProperties.shortsPages = {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            pageNumber: { type: Type.INTEGER },
+            pageTitle: { type: Type.STRING },
+            duration: { type: Type.STRING },
+            aspectRatio: { type: Type.STRING },
+            narration: { type: Type.STRING },
+            onScreenText: { type: Type.STRING },
+            imagePrompt: { type: Type.STRING },
+          },
+          required: [
+            'pageNumber',
+            'pageTitle',
+            'duration',
+            'aspectRatio',
+            'narration',
+            'onScreenText',
+            'imagePrompt',
+          ],
+        },
+      };
+      requiredFields.push('shortsPages');
+    }
+
+    if (needsThumbnail) {
+      schemaProperties.thumbnailTexts = {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+      };
+      schemaProperties.thumbnailConcept = {
+        type: Type.OBJECT,
+        properties: {
+          primaryText: { type: Type.STRING },
+          secondaryText: { type: Type.STRING },
+          badgeText: { type: Type.STRING },
+          suggestedPalette: { type: Type.STRING },
+          artDirection: { type: Type.STRING },
+        },
+        required: [
+          'primaryText',
+          'secondaryText',
+          'badgeText',
+          'suggestedPalette',
+          'artDirection',
+        ],
+      };
+      requiredFields.push('thumbnailTexts', 'thumbnailConcept');
+    }
+
+    if (needsTransliteration) {
+      schemaProperties.transliterationGuide = { type: Type.STRING };
+      requiredFields.push('transliterationGuide');
+    }
+
     const response = await generateWithRetry(ai, {
       model: GEMINI_MODEL_NAME,
       contents: prompt,
@@ -927,139 +1057,8 @@ ${shortsSchemaNote}`;
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
-          properties: {
-            headline: { type: Type.STRING },
-            primaryContent: { type: Type.STRING },
-            arabicNote: { type: Type.STRING },
-            titles: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  angle: { type: Type.STRING },
-                },
-                required: ['title', 'angle'],
-              },
-            },
-            description: { type: Type.STRING },
-            hashtags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            tags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            references: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  sourceType: { type: Type.STRING },
-                  citation: { type: Type.STRING },
-                  authenticityLabel: { type: Type.STRING },
-                  notes: { type: Type.STRING },
-                },
-                required: [
-                  'sourceType',
-                  'citation',
-                  'authenticityLabel',
-                  'notes',
-                ],
-              },
-            },
-            sourceClassification: { type: Type.STRING },
-            unverifiedWarning: { type: Type.STRING },
-            scenePrompts: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  timestamp: { type: Type.STRING },
-                  visualPrompt: { type: Type.STRING },
-                  cameraCue: { type: Type.STRING },
-                  audioCue: { type: Type.STRING },
-                },
-                required: [
-                  'timestamp',
-                  'visualPrompt',
-                  'cameraCue',
-                  'audioCue',
-                ],
-              },
-            },
-            shortsPages: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  pageNumber: { type: Type.INTEGER },
-                  pageTitle: { type: Type.STRING },
-                  duration: { type: Type.STRING },
-                  aspectRatio: { type: Type.STRING },
-                  narration: { type: Type.STRING },
-                  onScreenText: { type: Type.STRING },
-                  imagePrompt: { type: Type.STRING },
-                },
-                required: [
-                  'pageNumber',
-                  'pageTitle',
-                  'duration',
-                  'aspectRatio',
-                  'narration',
-                  'onScreenText',
-                  'imagePrompt',
-                ],
-              },
-            },
-            thumbnailTexts: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            thumbnailConcept: {
-              type: Type.OBJECT,
-              properties: {
-                primaryText: { type: Type.STRING },
-                secondaryText: { type: Type.STRING },
-                badgeText: { type: Type.STRING },
-                suggestedPalette: { type: Type.STRING },
-                artDirection: { type: Type.STRING },
-              },
-              required: [
-                'primaryText',
-                'secondaryText',
-                'badgeText',
-                'suggestedPalette',
-                'artDirection',
-              ],
-            },
-            transliterationGuide: { type: Type.STRING },
-            practicalTips: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            whatsappShareText: { type: Type.STRING },
-          },
-          required: [
-            'headline',
-            'primaryContent',
-            'arabicNote',
-            'titles',
-            'description',
-            'hashtags',
-            'tags',
-            'references',
-            'sourceClassification',
-            'unverifiedWarning',
-            'scenePrompts',
-            'shortsPages',
-            'thumbnailTexts',
-            'thumbnailConcept',
-            'transliterationGuide',
-            'practicalTips',
-            'whatsappShareText',
-          ],
+          properties: schemaProperties,
+          required: requiredFields,
         },
       },
     });
@@ -1080,13 +1079,53 @@ ${shortsSchemaNote}`;
         })
       : [];
 
+    const rawThumbConcept =
+      parsed.thumbnailConcept && typeof parsed.thumbnailConcept === 'object'
+        ? (parsed.thumbnailConcept as Record<string, unknown>)
+        : null;
+
     return {
       status: 200,
       body: {
         toolId,
         demoMode: false,
-        ...parsed,
+        headline: String(parsed.headline || input.trim()),
+        primaryContent: String(parsed.primaryContent || ''),
+        arabicNote: String(parsed.arabicNote || ''),
+        titles: Array.isArray(parsed.titles) ? parsed.titles : [],
+        description: String(parsed.description || ''),
+        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
+        tags: Array.isArray(parsed.tags) ? parsed.tags : [],
+        references: Array.isArray(parsed.references) ? parsed.references : [],
+        sourceClassification: String(
+          parsed.sourceClassification ||
+            'Verified Islamic content guidance — cross-check Arabic diacritics against a printed Mushaf or Sahih collection.'
+        ),
+        unverifiedWarning: String(
+          parsed.unverifiedWarning ||
+            'Always verify exact Quranic diacritics and Hadith numbering against authentic printed scholarly editions.'
+        ),
+        scenePrompts: Array.isArray(parsed.scenePrompts) ? parsed.scenePrompts : [],
         shortsPages: normalizedShortsPages,
+        thumbnailTexts: Array.isArray(parsed.thumbnailTexts) ? parsed.thumbnailTexts : [],
+        thumbnailConcept: rawThumbConcept
+          ? {
+              primaryText: String(rawThumbConcept.primaryText || ''),
+              secondaryText: String(rawThumbConcept.secondaryText || ''),
+              badgeText: String(rawThumbConcept.badgeText || ''),
+              suggestedPalette: String(rawThumbConcept.suggestedPalette || ''),
+              artDirection: String(rawThumbConcept.artDirection || ''),
+            }
+          : {
+              primaryText: String(parsed.headline || '').slice(0, 36),
+              secondaryText: '',
+              badgeText: 'Deen with Iqbal',
+              suggestedPalette: 'Clean White & Emerald Green',
+              artDirection: 'Non-figurative Islamic geometric calligraphy layout',
+            },
+        transliterationGuide: String(parsed.transliterationGuide || ''),
+        practicalTips: Array.isArray(parsed.practicalTips) ? parsed.practicalTips : [],
+        whatsappShareText: String(parsed.whatsappShareText || ''),
       },
     };
   } catch (err) {
