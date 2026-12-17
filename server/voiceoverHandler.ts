@@ -64,7 +64,7 @@ interface ParsedWavPcm {
  * containing a single honorific ligature (like ﷺ) are always properly translated to pure Urdu.
  */
 function hasUrduArabic(text: string): boolean {
-  if (/[\u0900-\u097F]/.test(text)) return false;
+  if (/[\u0900-\u0DFF]/.test(text)) return false;
   const urduLetters = text.match(/[\u0621-\u064A\u0671-\u06D3]/g);
   return Boolean(urduLetters && urduLetters.length >= 6);
 }

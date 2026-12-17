@@ -1642,10 +1642,10 @@ ${VISUAL_CATALOG_GUIDE}`,
     let prevVisual: VisualKey | null = null;
 
     // Script purity validators:
-    // - Pure Urdu requires genuine Arabic/Urdu letters and ZERO Devanagari characters.
+    // - Pure Urdu requires genuine Arabic/Urdu letters and ZERO Devanagari or other Indic characters (e.g. Bengali দ/ি).
     // - Pure Hindi requires Devanagari letters and ZERO Arabic/Urdu letters (ﷺ ligature U+FDFA is allowed).
     const isPureUrduScript = (text: string, minLetters = 6) => {
-      if (!text || /[\u0900-\u097F]/.test(text)) return false;
+      if (!text || /[\u0900-\u0DFF]/.test(text)) return false;
       const letters = text.match(/[\u0621-\u064A\u0671-\u06D3]/g);
       return Boolean(letters && letters.length >= minLetters);
     };
@@ -1810,10 +1810,10 @@ ${VISUAL_CATALOG_GUIDE}`,
           model: GEMINI_MODEL_NAME,
           contents: `Repair and align these bilingual Islamic quote slides so that Hindi (Devanagari) and Urdu (Nastaliq) communicate 100% the EXACT SAME meaning with strict script purity.
 Rules:
-1. "hindiCaption": Rewrite/preserve the exact quote in 100% pure Devanagari Hindi (हिंदी). Replace ANY leaked Urdu/Arabic script word (such as ظلم -> ज़ुल्म, صبر -> सब्र) with proper Devanagari Hindi. ZERO Arabic/Urdu letters allowed (only ﷺ is permitted).
-2. "urduCaption": Write the EXACT 1-to-1 faithful Urdu Nastaliq translation (اردو) of "hindiCaption" expressing the exact same sentence and meaning. ZERO Devanagari letters allowed.
+1. "hindiCaption": Rewrite/preserve the exact quote in 100% pure Devanagari Hindi (हिंदी). Replace ANY leaked Urdu/Arabic/non-Devanagari script word (such as ظلم -> ज़ुल्म, صبر -> सब्र) with proper Devanagari Hindi. ZERO Arabic/Urdu/Bengali letters allowed (only ﷺ is permitted).
+2. "urduCaption": Write the EXACT 1-to-1 faithful Urdu Nastaliq translation (اردو) of "hindiCaption" expressing the exact same sentence and meaning. ONLY Arabic/Urdu script + punctuation + digits — ZERO Devanagari, Bengali, or any other Indic characters allowed.
 3. "hindiAttribution": Pure Devanagari Hindi reference matching the slide (or "" if empty). ZERO Arabic/Urdu letters.
-4. "urduAttribution": Exact 1-to-1 pure Urdu script translation of "hindiAttribution" (or "" if empty). ZERO Devanagari letters.
+4. "urduAttribution": Exact 1-to-1 pure Urdu script translation of "hindiAttribution" (or "" if empty). ZERO Devanagari/Indic letters.
 
 Slides to repair:
 ${JSON.stringify(repairPayload)}`,
